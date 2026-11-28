@@ -9,7 +9,7 @@ struct AltoOBDDashboardApp: App {
             ContentView()
                 .environmentObject(coordinator)
                 .environmentObject(coordinator.tripStore)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(coordinator.profile.appearanceMode.preferredColorScheme)
         }
     }
 }

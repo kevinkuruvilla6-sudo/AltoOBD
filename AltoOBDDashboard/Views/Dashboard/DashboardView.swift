@@ -3,12 +3,14 @@ import SwiftUI
 struct DashboardView: View {
     @EnvironmentObject private var coordinator: OBDCoordinator
     @EnvironmentObject private var tripStore: TripStore
+    @Environment(\.colorScheme) private var colorScheme
 
     var onOpenConnect: () -> Void
     var onOpenDiagnostics: () -> Void
 
     private var units: UnitSystem { coordinator.profile.unitSystem }
     private var snap: TelemetrySnapshot { coordinator.telemetry }
+    private var theme: AppTheme { AppTheme(scheme: colorScheme) }
 
     var body: some View {
         NavigationStack {
@@ -41,10 +43,10 @@ struct DashboardView: View {
                             unit: units.speedUnit,
                             minValue: 0,
                             maxValue: units.maxSpeedGauge,
-                            accentColor: .cyan
+                            accentColor: theme.cyan
                         )
                         .padding(8)
-                        .background(cardBackground)
+                        .background(theme.cardBackground)
 
                         CircularGaugeView(
                             title: "Engine",
@@ -54,11 +56,11 @@ struct DashboardView: View {
                             minValue: 0,
                             maxValue: coordinator.profile.maxGaugeRPM,
                             warningThreshold: coordinator.profile.redlineRPM,
-                            accentColor: .mint,
+                            accentColor: theme.mint,
                             subtitle: snap.shiftAdvice
                         )
                         .padding(8)
-                        .background(cardBackground)
+                        .background(theme.cardBackground)
                     }
 
                     // Prominent Mileage & Fuel Economy Card
@@ -73,14 +75,14 @@ struct DashboardView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
-            .background(Color(red: 0.04, green: 0.05, blue: 0.07).ignoresSafeArea())
+            .background(theme.background.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 1) {
                         Text(coordinator.profile.name)
                             .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(theme.primaryText)
                         Text(coordinator.bleManager.detectedProtocolName == "Auto" && coordinator.isDemoMode
                              ? "796cc F8D • MAP Speed-Density"
                              : "\(String(format: "%.3fL", coordinator.profile.displacementLiters)) • \(coordinator.bleManager.detectedProtocolName)")
@@ -103,12 +105,12 @@ struct DashboardView: View {
                         .frame(width: 9, height: 9)
                     Text(coordinator.connectionBadgeText)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(theme.primaryText)
                         .lineLimit(1)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(Color.white.opacity(0.08), in: Capsule())
+                .background(theme.subtleSurface, in: Capsule())
             }
 
             Spacer()
@@ -118,8 +120,8 @@ struct DashboardView: View {
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(Color.cyan.opacity(0.15), in: Capsule())
-                    .foregroundStyle(.cyan)
+                    .background(theme.cyan.opacity(theme.isDark ? 0.15 : 0.12), in: Capsule())
+                    .foregroundStyle(theme.cyan)
             } else {
                 Button("Try Demo") {
                     coordinator.setDemoMode(true)
@@ -127,8 +129,8 @@ struct DashboardView: View {
                 .font(.caption.weight(.bold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(Color.cyan.opacity(0.2), in: Capsule())
-                .foregroundStyle(.cyan)
+                .background(theme.cyan.opacity(theme.isDark ? 0.20 : 0.14), in: Capsule())
+                .foregroundStyle(theme.cyan)
             }
         }
     }
@@ -138,11 +140,11 @@ struct DashboardView: View {
             HStack {
                 Image(systemName: "car.badge.gearshape.fill")
                     .font(.title2)
-                    .foregroundStyle(.cyan)
+                    .foregroundStyle(theme.cyan)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Connect Your Bluetooth OBD-II")
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(theme.primaryText)
                     Text("Plug into the Alto 800 OBD port under the steering column and turn ignition ON.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -154,8 +156,8 @@ struct DashboardView: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .background(Color.cyan, in: RoundedRectangle(cornerRadius: 10))
-                        .foregroundStyle(.black)
+                        .background(theme.cyan, in: RoundedRectangle(cornerRadius: 10))
+                        .foregroundStyle(theme.onCyanButton)
                 }
                 Button {
                     coordinator.setDemoMode(true)
@@ -164,13 +166,13 @@ struct DashboardView: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                        .foregroundStyle(.white)
+                        .background(theme.subtleSurface, in: RoundedRectangle(cornerRadius: 10))
+                        .foregroundStyle(theme.primaryText)
                 }
             }
         }
         .padding(14)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private var mileageHeroCard: some View {
@@ -183,14 +185,14 @@ struct DashboardView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("LIVE MILEAGE", systemImage: "fuelpump.fill")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(.cyan)
+                        .foregroundStyle(theme.cyan)
                         .tracking(0.8)
 
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(liveEcon.map { String(format: "%.1f", $0) } ?? "--.-")
                             .font(.system(size: 40, weight: .bold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(.white)
+                            .foregroundStyle(theme.primaryText)
                         Text(units.economyUnit)
                             .font(.headline.weight(.semibold))
                             .foregroundStyle(.secondary)
@@ -206,7 +208,7 @@ struct DashboardView: View {
                     Text(tripEcon.map { String(format: "%.1f %@", $0, units.economyUnit) } ?? "--")
                         .font(.title3.weight(.bold))
                         .monospacedDigit()
-                        .foregroundStyle(.mint)
+                        .foregroundStyle(theme.mint)
 
                     Text(String(format: "%.2f L/h burn", snap.fuelFlowLitersPerHour))
                         .font(.caption)
@@ -229,7 +231,7 @@ struct DashboardView: View {
                 }
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.1))
+                        Capsule().fill(theme.track)
                         Capsule()
                             .fill(ecoColor(score: snap.ecoScore))
                             .frame(width: geo.size.width * CGFloat(snap.ecoScore) / 100.0)
@@ -239,7 +241,7 @@ struct DashboardView: View {
                 .frame(height: 8)
             }
 
-            Divider().overlay(Color.white.opacity(0.08))
+            Divider().overlay(theme.divider)
 
             HStack {
                 miniStat(
@@ -264,7 +266,7 @@ struct DashboardView: View {
             }
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private var emissionsCard: some View {
@@ -285,7 +287,7 @@ struct DashboardView: View {
                     .font(.caption2.weight(.bold))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
-                    .background(badgeColor.opacity(0.20), in: Capsule())
+                    .background(badgeColor.opacity(theme.isDark ? 0.20 : 0.14), in: Capsule())
                     .foregroundStyle(badgeColor)
             }
 
@@ -295,7 +297,7 @@ struct DashboardView: View {
                         Text(snap.co2GramsPerKm.map { String(format: "%.0f", $0) } ?? "--")
                             .font(.system(size: 32, weight: .bold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(.white)
+                            .foregroundStyle(theme.primaryText)
                         Text("g CO₂/km")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
@@ -325,7 +327,7 @@ struct DashboardView: View {
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.10))
+                    Capsule().fill(theme.track)
                     Capsule()
                         .fill(badgeColor)
                         .frame(width: geo.size.width * CGFloat(snap.smokeRiskScore) / 100.0)
@@ -339,13 +341,13 @@ struct DashboardView: View {
                 .foregroundStyle(.secondary)
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private func exhaustColor(for state: ELM327Parser.ExhaustCleanliness) -> Color {
         switch state {
         case .clean: return .green
-        case .warmingUp: return .cyan
+        case .warmingUp: return theme.cyan
         case .elevated: return .orange
         case .highRisk: return .red
         }
@@ -388,7 +390,7 @@ struct DashboardView: View {
                     title: "Engine Load",
                     value: String(format: "%.0f%%", snap.engineLoadPercent),
                     subtitle: snap.engineLoadPercent > 80 ? "High Demand" : "Normal",
-                    tint: snap.engineLoadPercent > 80 ? .orange : .cyan
+                    tint: snap.engineLoadPercent > 80 ? .orange : theme.cyan
                 )
 
                 // Throttle Position
@@ -397,7 +399,7 @@ struct DashboardView: View {
                     title: "Throttle",
                     value: String(format: "%.0f%%", snap.throttlePositionPercent),
                     subtitle: snap.throttlePositionPercent < 15 ? "Idle / Coast" : "Active",
-                    tint: .mint
+                    tint: theme.mint
                 )
 
                 // Intake Manifold Pressure (MAP)
@@ -464,7 +466,7 @@ struct DashboardView: View {
                     title: "Intake Vacuum",
                     value: snap.manifoldVacuumKpa.map { String(format: "%.0f kPa", $0) } ?? "--",
                     subtitle: vacuumStatusText(vacuum: snap.manifoldVacuumKpa, rpm: snap.rpm),
-                    tint: .cyan
+                    tint: theme.cyan
                 )
 
                 // Calculated Manual Gear Position (from RPM / Speed ratio)
@@ -473,7 +475,7 @@ struct DashboardView: View {
                     title: "Current Gear",
                     value: snap.estimatedGear.map { "Gear \($0)" } ?? "Neutral",
                     subtitle: snap.shiftAdvice ?? (snap.speedKmh < 4 ? "Stopped / Idle" : "Clutch / Coast"),
-                    tint: snap.estimatedGear == 5 ? .mint : .cyan
+                    tint: snap.estimatedGear == 5 ? theme.mint : theme.cyan
                 )
             }
         }
@@ -489,20 +491,20 @@ struct DashboardView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(alert.title)
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(theme.primaryText)
                     Text(alert.message)
                         .font(.caption)
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(.secondary)
             }
             .padding(12)
-            .background(color.opacity(0.20), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(color.opacity(0.6), lineWidth: 1))
+            .background(color.opacity(theme.isDark ? 0.20 : 0.12), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(color.opacity(0.55), lineWidth: 1))
         }
     }
 
@@ -520,17 +522,17 @@ struct DashboardView: View {
             Text(value)
                 .font(.system(.title3, design: .rounded).weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(theme.primaryText)
                 .minimumScaleFactor(0.75)
                 .lineLimit(1)
             Text(subtitle)
                 .font(.caption2.weight(.medium))
-                .foregroundStyle(tint.opacity(0.9))
+                .foregroundStyle(tint)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(13)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private func miniStat(title: String, value: String) -> some View {
@@ -541,17 +543,8 @@ struct DashboardView: View {
             Text(value)
                 .font(.caption.weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(theme.primaryText)
         }
-    }
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(Color(red: 0.09, green: 0.11, blue: 0.15))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.white.opacity(0.07), lineWidth: 1)
-            )
     }
 
     // MARK: - Formatting & Status Helpers
@@ -560,14 +553,14 @@ struct DashboardView: View {
         if coordinator.isDemoMode { return .orange }
         switch coordinator.bleManager.state {
         case .connected: return .green
-        case .connecting, .initializingELM, .scanning: return .yellow
+        case .connecting, .initializingELM, .scanning: return theme.amber
         default: return .red
         }
     }
 
     private func ecoColor(score: Int) -> Color {
         if score >= 75 { return .green }
-        if score >= 45 { return .yellow }
+        if score >= 45 { return theme.amber }
         return .orange
     }
 
@@ -620,7 +613,7 @@ struct DashboardView: View {
     private func o2Color(_ volts: Double?) -> Color {
         guard let v = volts else { return .secondary }
         if v < 0.05 || v > 1.05 { return .red }
-        return .mint
+        return theme.mint
     }
 
     private func vacuumStatusText(vacuum: Double?, rpm: Double) -> String {

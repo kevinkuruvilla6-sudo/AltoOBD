@@ -2,7 +2,10 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var coordinator: OBDCoordinator
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedTab: Int = 0
+
+    private var theme: AppTheme { AppTheme(scheme: colorScheme) }
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -31,6 +34,6 @@ struct ContentView: View {
                 }
                 .tag(3)
         }
-        .tint(Color.cyan)
+        .tint(theme.cyan)
     }
 }

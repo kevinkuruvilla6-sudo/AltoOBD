@@ -92,6 +92,15 @@ enum UnitSystem: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+/// App color appearance preference.
+enum AppearanceMode: String, CaseIterable, Identifiable, Codable {
+    case system = "Auto (iPhone)"
+    case light = "Light"
+    case dark = "Dark"
+
+    var id: String { rawValue }
+}
+
 /// Engine & vehicle calibration profile. Defaults to Suzuki Alto 800 Cruz (F8D 796cc 3-cyl petrol).
 struct VehicleProfile: Codable, Equatable {
     var name: String
@@ -112,6 +121,7 @@ struct VehicleProfile: Codable, Equatable {
     var currencySymbol: String
     var unitSystem: UnitSystem
     var keepScreenAwake: Bool
+    var appearanceMode: AppearanceMode
     /// Expected RPM per km/h for gears 1 through 5 (used to calculate current gear from RPM / Speed).
     var gearRatiosRPMPerKmh: [Double]
 
@@ -127,6 +137,7 @@ struct VehicleProfile: Codable, Equatable {
         currencySymbol: String,
         unitSystem: UnitSystem,
         keepScreenAwake: Bool,
+        appearanceMode: AppearanceMode = .system,
         gearRatiosRPMPerKmh: [Double] = [148.0, 92.0, 57.0, 39.0, 32.0]
     ) {
         self.name = name
@@ -140,6 +151,7 @@ struct VehicleProfile: Codable, Equatable {
         self.currencySymbol = currencySymbol
         self.unitSystem = unitSystem
         self.keepScreenAwake = keepScreenAwake
+        self.appearanceMode = appearanceMode
         self.gearRatiosRPMPerKmh = gearRatiosRPMPerKmh
     }
 
@@ -157,6 +169,7 @@ struct VehicleProfile: Codable, Equatable {
         currencySymbol = try c.decode(String.self, forKey: .currencySymbol)
         unitSystem = try c.decode(UnitSystem.self, forKey: .unitSystem)
         keepScreenAwake = try c.decode(Bool.self, forKey: .keepScreenAwake)
+        appearanceMode = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearanceMode) ?? .system
         gearRatiosRPMPerKmh = try c.decodeIfPresent([Double].self, forKey: .gearRatiosRPMPerKmh)
             ?? [148.0, 92.0, 57.0, 39.0, 32.0]
     }

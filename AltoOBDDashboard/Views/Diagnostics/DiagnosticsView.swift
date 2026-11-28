@@ -2,8 +2,11 @@ import SwiftUI
 
 struct DiagnosticsView: View {
     @EnvironmentObject private var coordinator: OBDCoordinator
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showClearConfirm = false
     @State private var commandInput = ""
+
+    private var theme: AppTheme { AppTheme(scheme: colorScheme) }
 
     var body: some View {
         NavigationStack {
@@ -18,7 +21,7 @@ struct DiagnosticsView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
-            .background(Color(red: 0.04, green: 0.05, blue: 0.07).ignoresSafeArea())
+            .background(theme.background.ignoresSafeArea())
             .navigationTitle("Diagnostics")
             .alert("Clear Check Engine Codes?", isPresented: $showClearConfirm) {
                 Button("Cancel", role: .cancel) {}
@@ -42,7 +45,7 @@ struct DiagnosticsView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(milOn ? "Check Engine Light Active" : "Engine ECU Status: Healthy")
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(theme.primaryText)
                     Text(coordinator.lastDiagnosticMessage ?? "Tap Scan ECU to read stored (Mode 03) and pending (Mode 07) fault codes.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -55,7 +58,7 @@ struct DiagnosticsView: View {
                 } label: {
                     HStack {
                         if coordinator.isScanningDTCs {
-                            ProgressView().tint(.black)
+                            ProgressView().tint(theme.onCyanButton)
                         } else {
                             Image(systemName: "magnifyingglass")
                         }
@@ -64,8 +67,8 @@ struct DiagnosticsView: View {
                     .font(.subheadline.weight(.bold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 11)
-                    .background(Color.cyan, in: RoundedRectangle(cornerRadius: 10))
-                    .foregroundStyle(.black)
+                    .background(theme.cyan, in: RoundedRectangle(cornerRadius: 10))
+                    .foregroundStyle(theme.onCyanButton)
                 }
                 .disabled(coordinator.isScanningDTCs)
 
@@ -76,7 +79,7 @@ struct DiagnosticsView: View {
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 11)
-                        .background(Color.red.opacity(0.22), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Color.red.opacity(theme.isDark ? 0.22 : 0.14), in: RoundedRectangle(cornerRadius: 10))
                         .foregroundStyle(.red)
                 }
                 .disabled(!coordinator.isLiveOrSimulated)
@@ -91,7 +94,7 @@ struct DiagnosticsView: View {
             }
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private var motReadinessCard: some View {
@@ -124,7 +127,7 @@ struct DiagnosticsView: View {
                                 .foregroundStyle(monitor.isReady ? .green : .orange)
                             Text(monitor.name)
                                 .font(.caption.weight(.medium))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(theme.primaryText)
                                 .lineLimit(1)
                             Spacer()
                             Text(monitor.isReady ? "OK" : "Wait")
@@ -133,13 +136,13 @@ struct DiagnosticsView: View {
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 8)
-                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                        .background(theme.subtleSurface, in: RoundedRectangle(cornerRadius: 8))
                     }
                 }
             }
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private var dtcResultsCard: some View {
@@ -165,12 +168,12 @@ struct DiagnosticsView: View {
                         HStack {
                             Text(dtc.code)
                                 .font(.headline.monospaced().weight(.bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(theme.primaryText)
                             Text(dtc.status.rawValue.uppercased())
                                 .font(.caption2.weight(.bold))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(dtc.status == .stored ? Color.red.opacity(0.25) : Color.orange.opacity(0.25), in: Capsule())
+                                .background(dtc.status == .stored ? Color.red.opacity(0.20) : Color.orange.opacity(0.20), in: Capsule())
                                 .foregroundStyle(dtc.status == .stored ? .red : .orange)
                             Spacer()
                             Text(dtc.severity.rawValue)
@@ -179,19 +182,19 @@ struct DiagnosticsView: View {
                         }
                         Text(dtc.title)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(theme.primaryText)
                         Text(dtc.guidance)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .padding(12)
-                    .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+                    .background(theme.subtleSurface, in: RoundedRectangle(cornerRadius: 12))
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private var supportedPIDsCard: some View {
@@ -204,7 +207,7 @@ struct DiagnosticsView: View {
                 Spacer()
                 Text("\(coordinator.supportedPIDs.count) active")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.cyan)
+                    .foregroundStyle(theme.cyan)
             }
 
             if coordinator.supportedPIDs.isEmpty {
@@ -218,22 +221,22 @@ struct DiagnosticsView: View {
                         HStack(spacing: 6) {
                             Text(pid.command)
                                 .font(.caption2.monospaced().weight(.bold))
-                                .foregroundStyle(.cyan)
+                                .foregroundStyle(theme.cyan)
                             Text(pid.displayName)
                                 .font(.caption2)
-                                .foregroundStyle(.white)
+                                .foregroundStyle(theme.primaryText)
                                 .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
-                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                        .background(theme.subtleSurface, in: RoundedRectangle(cornerRadius: 8))
                     }
                 }
             }
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private var terminalCard: some View {
@@ -248,14 +251,14 @@ struct DiagnosticsView: View {
                     ForEach(Array(coordinator.terminalOutput.suffix(18).enumerated()), id: \.offset) { _, line in
                         Text(line)
                             .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(line.hasPrefix(">") ? .cyan : (line.hasPrefix("!") ? .red : .green))
+                            .foregroundStyle(line.hasPrefix(">") ? Color.cyan : (line.hasPrefix("!") ? Color.red : Color.green))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .padding(10)
             }
             .frame(height: 130)
-            .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+            .background(Color(red: 0.06, green: 0.08, blue: 0.11), in: RoundedRectangle(cornerRadius: 10))
 
             HStack(spacing: 8) {
                 TextField("e.g. ATI, ATRV, ATDP, 010C", text: $commandInput)
@@ -263,7 +266,7 @@ struct DiagnosticsView: View {
                     .autocorrectionDisabled()
                     .font(.system(.subheadline, design: .monospaced))
                     .padding(10)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                    .background(theme.subtleSurface, in: RoundedRectangle(cornerRadius: 10))
 
                 Button("Send") {
                     let cmd = commandInput
@@ -273,20 +276,11 @@ struct DiagnosticsView: View {
                 .font(.subheadline.weight(.bold))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(Color.cyan, in: RoundedRectangle(cornerRadius: 10))
-                .foregroundStyle(.black)
+                .background(theme.cyan, in: RoundedRectangle(cornerRadius: 10))
+                .foregroundStyle(theme.onCyanButton)
             }
         }
         .padding(16)
-        .background(cardBackground)
-    }
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(Color(red: 0.09, green: 0.11, blue: 0.15))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.white.opacity(0.07), lineWidth: 1)
-            )
+        .background(theme.cardBackground)
     }
 }

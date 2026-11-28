@@ -2,6 +2,9 @@ import SwiftUI
 
 struct ConnectionView: View {
     @EnvironmentObject private var coordinator: OBDCoordinator
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var theme: AppTheme { AppTheme(scheme: colorScheme) }
 
     var body: some View {
         NavigationStack {
@@ -15,7 +18,7 @@ struct ConnectionView: View {
                                 .foregroundStyle(.secondary)
                             Text(coordinator.connectionBadgeText)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(theme.primaryText)
                         }
                         Spacer()
                         if coordinator.bleManager.state.isConnected {
@@ -34,8 +37,8 @@ struct ConnectionView: View {
                                 coordinator.bleManager.startScanning()
                             }
                             .buttonStyle(.borderedProminent)
-                            .tint(.cyan)
-                            .foregroundStyle(.black)
+                            .tint(theme.cyan)
+                            .foregroundStyle(theme.onCyanButton)
                         }
                     }
 
@@ -69,19 +72,19 @@ struct ConnectionView: View {
                         } label: {
                             HStack {
                                 Image(systemName: device.isLikelyOBD ? "antenna.radiowaves.left.and.right" : "cpu")
-                                    .foregroundStyle(device.isLikelyOBD ? .mint : .cyan)
+                                    .foregroundStyle(device.isLikelyOBD ? theme.mint : theme.cyan)
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
                                         Text(device.name)
                                             .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(.white)
+                                            .foregroundStyle(theme.primaryText)
                                         if device.isLikelyOBD {
                                             Text("OBD")
                                                 .font(.caption2.weight(.bold))
                                                 .padding(.horizontal, 6)
                                                 .padding(.vertical, 1)
-                                                .background(Color.mint.opacity(0.2), in: Capsule())
-                                                .foregroundStyle(.mint)
+                                                .background(theme.mint.opacity(0.18), in: Capsule())
+                                                .foregroundStyle(theme.mint)
                                         }
                                     }
                                     Text("Signal: \(device.rssi) dBm")
@@ -91,7 +94,7 @@ struct ConnectionView: View {
                                 Spacer()
                                 Text("Connect")
                                     .font(.caption.weight(.bold))
-                                    .foregroundStyle(.cyan)
+                                    .foregroundStyle(theme.cyan)
                             }
                         }
                     }
@@ -102,7 +105,7 @@ struct ConnectionView: View {
                                 ForEach(Array(coordinator.bleManager.commandLog.suffix(12).enumerated()), id: \.offset) { _, line in
                                     Text(line)
                                         .font(.system(.caption2, design: .monospaced))
-                                        .foregroundStyle(line.hasPrefix("!") ? .red : (line.hasPrefix(">") ? .cyan : .secondary))
+                                        .foregroundStyle(line.hasPrefix("!") ? Color.red : (line.hasPrefix(">") ? theme.cyan : Color.secondary))
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }
@@ -145,6 +148,7 @@ struct ConnectionView: View {
                                 var updated = preset
                                 updated.unitSystem = coordinator.profile.unitSystem
                                 updated.fuelPricePerLiter = coordinator.profile.fuelPricePerLiter
+                                updated.appearanceMode = coordinator.profile.appearanceMode
                                 coordinator.profile = updated
                             }
                         }
@@ -153,7 +157,7 @@ struct ConnectionView: View {
                             Text("Vehicle Preset")
                             Spacer()
                             Text(coordinator.profile.name)
-                                .foregroundStyle(.cyan)
+                                .foregroundStyle(theme.cyan)
                         }
                     }
 
@@ -169,10 +173,10 @@ struct ConnectionView: View {
                             Spacer()
                             Text(String(format: "%.3f L (%d cc)", coordinator.profile.displacementLiters, Int(coordinator.profile.displacementLiters * 1000)))
                                 .monospacedDigit()
-                                .foregroundStyle(.cyan)
+                                .foregroundStyle(theme.cyan)
                         }
                         Slider(value: $coordinator.profile.displacementLiters, in: 0.65...2.0, step: 0.002)
-                            .tint(.cyan)
+                            .tint(theme.cyan)
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
@@ -181,10 +185,10 @@ struct ConnectionView: View {
                             Spacer()
                             Text("\(Int((coordinator.profile.volumetricEfficiency * 100).rounded()))%")
                                 .monospacedDigit()
-                                .foregroundStyle(.mint)
+                                .foregroundStyle(theme.mint)
                         }
                         Slider(value: $coordinator.profile.volumetricEfficiency, in: 0.65...0.98, step: 0.01)
-                            .tint(.mint)
+                            .tint(theme.mint)
                     }
 
                     Stepper(value: $coordinator.profile.fuelTankLiters, in: 20...65, step: 1) {
@@ -212,8 +216,14 @@ struct ConnectionView: View {
                     Text("Because the 796cc Suzuki Alto 800 uses a MAP sensor instead of a MAF sensor, adjust Volumetric Efficiency (default 82%) slightly up or down after a full-tank fill-up to match pump-measured MPG within 1–2%.")
                 }
 
-                // Cockpit Preferences
+                // Cockpit Preferences & Theme
                 Section {
+                    Picker("Appearance", selection: $coordinator.profile.appearanceMode) {
+                        ForEach(AppearanceMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+
                     Toggle(isOn: $coordinator.profile.keepScreenAwake) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Keep Screen Awake While Driving")
@@ -233,11 +243,11 @@ struct ConnectionView: View {
                         }
                     }
                 } header: {
-                    Text("Cockpit & Safety")
+                    Text("Cockpit, Theme & Safety")
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Color(red: 0.04, green: 0.05, blue: 0.07).ignoresSafeArea())
+            .background(theme.background.ignoresSafeArea())
             .navigationTitle("Connect & Setup")
         }
     }

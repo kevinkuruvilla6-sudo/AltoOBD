@@ -4,11 +4,13 @@ import Charts
 struct TripsView: View {
     @EnvironmentObject private var coordinator: OBDCoordinator
     @EnvironmentObject private var tripStore: TripStore
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedTrip: TripRecord?
     @State private var showGearOnTrend: Bool = true
 
     private var units: UnitSystem { coordinator.profile.unitSystem }
     private var trip: TripRecord { tripStore.currentTrip }
+    private var theme: AppTheme { AppTheme(scheme: colorScheme) }
 
     var body: some View {
         NavigationStack {
@@ -23,7 +25,7 @@ struct TripsView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
-            .background(Color(red: 0.04, green: 0.05, blue: 0.07).ignoresSafeArea())
+            .background(theme.background.ignoresSafeArea())
             .navigationTitle("Mileage & Trips")
             .sheet(item: $selectedTrip) { tripItem in
                 TripDetailSheet(
@@ -48,7 +50,7 @@ struct TripsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("ACTIVE TRIP COMPUTER")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(.cyan)
+                        .foregroundStyle(theme.cyan)
                         .tracking(0.8)
                     Text("Started \(trip.startDate.formatted(date: .omitted, time: .shortened)) • Tracks while locked")
                         .font(.caption)
@@ -61,31 +63,31 @@ struct TripsView: View {
                 .font(.caption.weight(.bold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(Color.cyan.opacity(0.2), in: Capsule())
-                .foregroundStyle(.cyan)
+                .background(theme.cyan.opacity(theme.isDark ? 0.20 : 0.14), in: Capsule())
+                .foregroundStyle(theme.cyan)
             }
 
             HStack(alignment: .firstTextBaseline) {
                 Text(avgEcon.map { String(format: "%.1f", $0) } ?? "--.-")
                     .font(.system(size: 44, weight: .bold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(.white)
+                    .foregroundStyle(theme.primaryText)
                 Text("Avg \(units.economyUnit)")
                     .font(.headline)
-                    .foregroundStyle(.mint)
+                    .foregroundStyle(theme.mint)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(String(format: "%@%.2f", trip.currencySymbol, trip.estimatedFuelCost))
                         .font(.title2.weight(.bold))
                         .monospacedDigit()
-                        .foregroundStyle(.white)
+                        .foregroundStyle(theme.primaryText)
                     Text("Est. Fuel Cost")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
             }
 
-            Divider().overlay(Color.white.opacity(0.08))
+            Divider().overlay(theme.divider)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                 statCell("Distance", String(format: "%.2f %@", dist, units.distanceUnit))
@@ -97,7 +99,7 @@ struct TripsView: View {
             }
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private var mileageChartCard: some View {
@@ -105,7 +107,7 @@ struct TripsView: View {
             HStack {
                 Label("LIVE ECONOMY TREND", systemImage: "chart.xyaxis.line")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.mint)
+                    .foregroundStyle(theme.mint)
                 Spacer()
                 Button {
                     showGearOnTrend.toggle()
@@ -114,8 +116,8 @@ struct TripsView: View {
                         .font(.caption2.weight(.bold))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .background(showGearOnTrend ? Color.cyan.opacity(0.22) : Color.white.opacity(0.08), in: Capsule())
-                        .foregroundStyle(showGearOnTrend ? .cyan : .secondary)
+                        .background(showGearOnTrend ? theme.cyan.opacity(theme.isDark ? 0.22 : 0.14) : theme.subtleSurface, in: Capsule())
+                        .foregroundStyle(showGearOnTrend ? theme.cyan : .secondary)
                 }
             }
 
@@ -140,7 +142,7 @@ struct TripsView: View {
                         )
                         .foregroundStyle(
                             LinearGradient(
-                                colors: [Color.mint.opacity(0.30), Color.mint.opacity(0.02)],
+                                colors: [theme.mint.opacity(0.30), theme.mint.opacity(0.02)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -149,7 +151,7 @@ struct TripsView: View {
                             x: .value("Time", point.timestamp),
                             y: .value(units.economyUnit, val)
                         )
-                        .foregroundStyle(.mint)
+                        .foregroundStyle(theme.mint)
                         .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
 
                         if showGearOnTrend, let g = point.gear {
@@ -178,13 +180,13 @@ struct TripsView: View {
                         Spacer()
                         Text("Now: \(coordinator.telemetry.estimatedGear.map { "G\($0)" } ?? "N")")
                             .font(.caption2.weight(.bold))
-                            .foregroundStyle(.cyan)
+                            .foregroundStyle(theme.cyan)
                     }
                 }
             }
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private func gearEconomyCard(for targetTrip: TripRecord) -> some View {
@@ -193,7 +195,7 @@ struct TripsView: View {
             HStack {
                 Label("MILEAGE BY GEAR (1–5)", systemImage: "gearshape.2.fill")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.cyan)
+                    .foregroundStyle(theme.cyan)
                 Spacer()
                 Text(units.economyUnit)
                     .font(.caption2.weight(.semibold))
@@ -217,7 +219,7 @@ struct TripsView: View {
                             Text(String(format: "%.0f", econ))
                                 .font(.caption2.weight(.bold))
                                 .monospacedDigit()
-                                .foregroundStyle(.white)
+                                .foregroundStyle(theme.primaryText)
                         }
                     }
                 }
@@ -225,16 +227,16 @@ struct TripsView: View {
             }
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private func gearColor(_ gear: Int) -> Color {
         switch gear {
         case 1: return .red
         case 2: return .orange
-        case 3: return .yellow
-        case 4: return .cyan
-        default: return .mint
+        case 3: return theme.amber
+        case 4: return theme.cyan
+        default: return theme.mint
         }
     }
 
@@ -252,7 +254,7 @@ struct TripsView: View {
             statCell("Overall Avg", avgEcon.map { String(format: "%.1f %@", $0, units.economyUnit) } ?? "--")
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private var savedTripsSection: some View {
@@ -266,7 +268,7 @@ struct TripsView: View {
                 if !tripStore.savedTrips.isEmpty {
                     Text("Tap a trip for full graphs")
                         .font(.caption2)
-                        .foregroundStyle(.cyan)
+                        .foregroundStyle(theme.cyan)
                 }
             }
             .padding(.horizontal, 4)
@@ -277,7 +279,7 @@ struct TripsView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
-                    .background(cardBackground)
+                    .background(theme.cardBackground)
             } else {
                 ForEach(tripStore.savedTrips) { item in
                     let econ = units.convertEconomy(kmPerLiter: item.averageKmPerLiter)
@@ -289,7 +291,7 @@ struct TripsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(item.startDate.formatted(date: .abbreviated, time: .shortened))
                                     .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(theme.primaryText)
                                 Text(String(format: "%.1f %@ • %.2f L • %.2f kg CO₂",
                                             dist, units.distanceUnit, item.fuelUsedLiters, item.totalCO2Kg))
                                     .font(.caption)
@@ -300,7 +302,7 @@ struct TripsView: View {
                                 Text(econ.map { String(format: "%.1f %@", $0, units.economyUnit) } ?? "--")
                                     .font(.headline.weight(.bold))
                                     .monospacedDigit()
-                                    .foregroundStyle(.mint)
+                                    .foregroundStyle(theme.mint)
                                 Text(String(format: "%@%.2f", item.currencySymbol, item.estimatedFuelCost))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
@@ -311,7 +313,7 @@ struct TripsView: View {
                                 .padding(.leading, 4)
                         }
                         .padding(14)
-                        .background(cardBackground)
+                        .background(theme.cardBackground)
                     }
                     .buttonStyle(.plain)
                 }
@@ -327,29 +329,23 @@ struct TripsView: View {
             Text(value)
                 .font(.subheadline.weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(theme.primaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(Color(red: 0.09, green: 0.11, blue: 0.15))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.white.opacity(0.07), lineWidth: 1)
-            )
-    }
 }
 
-/// Popup sheet displaying full trip breakdown, Economy graph, and Speed/RPM profile when a saved trip is tapped.
+/// Popup sheet displaying full trip breakdown, Economy graph, Mileage by Gear, and Speed/RPM profile.
 private struct TripDetailSheet: View {
     let trip: TripRecord
     let units: UnitSystem
     let onDelete: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showDeleteConfirm = false
+
+    private var theme: AppTheme { AppTheme(scheme: colorScheme) }
 
     private var economySamples: [(Date, Double)] {
         trip.samples.compactMap { sample in
@@ -372,7 +368,7 @@ private struct TripDetailSheet: View {
                 }
                 .padding(16)
             }
-            .background(Color(red: 0.04, green: 0.05, blue: 0.07).ignoresSafeArea())
+            .background(theme.background.ignoresSafeArea())
             .navigationTitle("Trip Summary")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -409,16 +405,16 @@ private struct TripDetailSheet: View {
                 Text(avgEcon.map { String(format: "%.1f", $0) } ?? "--.-")
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(.white)
+                    .foregroundStyle(theme.primaryText)
                 Text(units.economyUnit)
                     .font(.headline)
-                    .foregroundStyle(.mint)
+                    .foregroundStyle(theme.mint)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(String(format: "%.2f %@", dist, units.distanceUnit))
                         .font(.title3.weight(.bold))
                         .monospacedDigit()
-                        .foregroundStyle(.cyan)
+                        .foregroundStyle(theme.cyan)
                     Text(String(format: "%@%.2f • %.2f L", trip.currencySymbol, trip.estimatedFuelCost, trip.fuelUsedLiters))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -426,7 +422,7 @@ private struct TripDetailSheet: View {
             }
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private var economyGraphCard: some View {
@@ -434,7 +430,7 @@ private struct TripDetailSheet: View {
             HStack {
                 Label("MILEAGE GRAPH", systemImage: "fuelpump.fill")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.mint)
+                    .foregroundStyle(theme.mint)
                 Spacer()
                 Text(units.economyUnit)
                     .font(.caption2)
@@ -455,7 +451,7 @@ private struct TripDetailSheet: View {
                     )
                     .foregroundStyle(
                         LinearGradient(
-                            colors: [Color.mint.opacity(0.35), Color.mint.opacity(0.03)],
+                            colors: [theme.mint.opacity(0.35), theme.mint.opacity(0.03)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -464,14 +460,14 @@ private struct TripDetailSheet: View {
                         x: .value("Time", pt.0),
                         y: .value(units.economyUnit, pt.1)
                     )
-                    .foregroundStyle(.mint)
+                    .foregroundStyle(theme.mint)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 }
                 .frame(height: 165)
             }
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private var savedTripGearBreakdownCard: some View {
@@ -479,7 +475,7 @@ private struct TripDetailSheet: View {
             HStack {
                 Label("MILEAGE BY GEAR", systemImage: "gearshape.2.fill")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.cyan)
+                    .foregroundStyle(theme.cyan)
                 Spacer()
                 Text(units.economyUnit)
                     .font(.caption2)
@@ -498,23 +494,23 @@ private struct TripDetailSheet: View {
                         Text(String(format: "%.0f", econ))
                             .font(.caption2.weight(.bold))
                             .monospacedDigit()
-                            .foregroundStyle(.white)
+                            .foregroundStyle(theme.primaryText)
                     }
                 }
             }
             .frame(height: 135)
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private func savedGearColor(_ gear: Int) -> Color {
         switch gear {
         case 1: return .red
         case 2: return .orange
-        case 3: return .yellow
-        case 4: return .cyan
-        default: return .mint
+        case 3: return theme.amber
+        case 4: return theme.cyan
+        default: return theme.mint
         }
     }
 
@@ -523,7 +519,7 @@ private struct TripDetailSheet: View {
             HStack {
                 Label("SPEED & ENGINE RPM PROFILE", systemImage: "speedometer")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.cyan)
+                    .foregroundStyle(theme.cyan)
                 Spacer()
                 Text("\(units.speedUnit) • RPM/100")
                     .font(.caption2)
@@ -553,14 +549,14 @@ private struct TripDetailSheet: View {
                     .lineStyle(StrokeStyle(lineWidth: 1.8, dash: [4, 3]))
                 }
                 .chartForegroundStyleScale([
-                    "Speed (\(units.speedUnit))": Color.cyan,
+                    "Speed (\(units.speedUnit))": theme.cyan,
                     "RPM ÷ 100": Color.orange
                 ])
                 .frame(height: 165)
             }
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private var fullStatsGrid: some View {
@@ -585,7 +581,7 @@ private struct TripDetailSheet: View {
             }
         }
         .padding(16)
-        .background(cardBackground)
+        .background(theme.cardBackground)
     }
 
     private func detailTile(_ title: String, _ value: String) -> some View {
@@ -596,11 +592,11 @@ private struct TripDetailSheet: View {
             Text(value)
                 .font(.subheadline.weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(theme.primaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .background(theme.subtleSurface, in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func formatSeconds(_ secs: Double) -> String {
@@ -609,14 +605,5 @@ private struct TripDetailSheet: View {
         let m = (total % 3600) / 60
         let s = total % 60
         return h > 0 ? String(format: "%dh %02dm", h, m) : String(format: "%dm %02ds", m, s)
-    }
-
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(Color(red: 0.09, green: 0.11, blue: 0.15))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.white.opacity(0.07), lineWidth: 1)
-            )
     }
 }
