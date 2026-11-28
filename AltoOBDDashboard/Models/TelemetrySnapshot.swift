@@ -19,6 +19,7 @@ struct EconomyDataPoint: Identifiable {
     let timestamp: Date
     let speedKmh: Double
     let kmPerLiter: Double
+    let gear: Int?
 }
 
 /// Complete live telemetry state from the Suzuki Alto 800 ECU (or Simulator).
@@ -75,6 +76,14 @@ struct TelemetrySnapshot {
     var exhaustCleanliness: ELM327Parser.ExhaustCleanliness = .clean
     var exhaustFactor: String = "Engine Off"
 
+    // Calculated manual transmission gear (1...5, or nil for Neutral / Clutch)
+    var estimatedGear: Int? = nil
+
+    var gearDisplayText: String {
+        if let g = estimatedGear { return "\(g)" }
+        return "N"
+    }
+
     /// 0...100 driving efficiency score based on RPM, throttle, load, and economy.
     var ecoScore: Int {
         guard rpm > 200 else { return 100 }
@@ -90,10 +99,13 @@ struct TelemetrySnapshot {
     /// Suggested gear-shift indicator for the 5-speed Suzuki Alto 800 gearbox.
     var shiftAdvice: String? {
         guard speedKmh > 8 else { return nil }
-        if rpm > 3600 && throttlePositionPercent < 65 {
-            return "SHIFT UP"
-        } else if rpm < 1250 && engineLoadPercent > 70 {
-            return "SHIFT DOWN"
+        if let gear = estimatedGear {
+            if gear < 5 && rpm > 3200 && throttlePositionPercent < 65 {
+                return "SHIFT → \(gear + 1)"
+            } else if gear > 1 && rpm < 1250 && engineLoadPercent > 70 {
+                return "SHIFT → \(gear - 1)"
+            }
+            return "GEAR \(gear)"
         }
         return nil
     }

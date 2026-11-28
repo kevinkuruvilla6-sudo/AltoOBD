@@ -5,6 +5,7 @@ struct TripsView: View {
     @EnvironmentObject private var coordinator: OBDCoordinator
     @EnvironmentObject private var tripStore: TripStore
     @State private var selectedTrip: TripRecord?
+    @State private var showGearOnTrend: Bool = true
 
     private var units: UnitSystem { coordinator.profile.unitSystem }
     private var trip: TripRecord { tripStore.currentTrip }
@@ -15,6 +16,7 @@ struct TripsView: View {
                 VStack(spacing: 16) {
                     currentTripCard
                     mileageChartCard
+                    gearEconomyCard(for: trip)
                     lifetimeSummaryCard
                     savedTripsSection
                 }
@@ -105,9 +107,16 @@ struct TripsView: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.mint)
                 Spacer()
-                Text(units.economyUnit)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                Button {
+                    showGearOnTrend.toggle()
+                } label: {
+                    Label(showGearOnTrend ? "Gear: ON" : "Gear: OFF", systemImage: "gearshape.fill")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(showGearOnTrend ? Color.cyan.opacity(0.22) : Color.white.opacity(0.08), in: Capsule())
+                        .foregroundStyle(showGearOnTrend ? .cyan : .secondary)
+                }
             }
 
             if tripStore.recentEconomyPoints.count < 2 {
@@ -131,7 +140,7 @@ struct TripsView: View {
                         )
                         .foregroundStyle(
                             LinearGradient(
-                                colors: [Color.mint.opacity(0.35), Color.mint.opacity(0.02)],
+                                colors: [Color.mint.opacity(0.30), Color.mint.opacity(0.02)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -141,15 +150,92 @@ struct TripsView: View {
                             y: .value(units.economyUnit, val)
                         )
                         .foregroundStyle(.mint)
-                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
+
+                        if showGearOnTrend, let g = point.gear {
+                            PointMark(
+                                x: .value("Time", point.timestamp),
+                                y: .value(units.economyUnit, val)
+                            )
+                            .symbolSize(24)
+                            .foregroundStyle(gearColor(g))
+                        }
                     }
                 }
                 .chartXAxis(.hidden)
-                .frame(height: 150)
+                .frame(height: 155)
+
+                if showGearOnTrend {
+                    HStack(spacing: 10) {
+                        ForEach(1...5, id: \.self) { g in
+                            HStack(spacing: 4) {
+                                Circle().fill(gearColor(g)).frame(width: 7, height: 7)
+                                Text("G\(g)")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        Text("Now: \(coordinator.telemetry.estimatedGear.map { "G\($0)" } ?? "N")")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.cyan)
+                    }
+                }
             }
         }
         .padding(16)
         .background(cardBackground)
+    }
+
+    private func gearEconomyCard(for targetTrip: TripRecord) -> some View {
+        let stats = targetTrip.gearBreakdown
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("MILEAGE BY GEAR (1–5)", systemImage: "gearshape.2.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.cyan)
+                Spacer()
+                Text(units.economyUnit)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+
+            if stats.isEmpty {
+                Text("Drive through gears 1–5 to compare fuel economy per gear and find your Alto 800's sweet spot.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Chart(stats) { item in
+                    if let econ = units.convertEconomy(kmPerLiter: item.averageKmPerLiter) {
+                        BarMark(
+                            x: .value("Gear", "G\(item.gear)"),
+                            y: .value(units.economyUnit, econ)
+                        )
+                        .foregroundStyle(gearColor(item.gear))
+                        .cornerRadius(6)
+                        .annotation(position: .top) {
+                            Text(String(format: "%.0f", econ))
+                                .font(.caption2.weight(.bold))
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
+                        }
+                    }
+                }
+                .frame(height: 135)
+            }
+        }
+        .padding(16)
+        .background(cardBackground)
+    }
+
+    private func gearColor(_ gear: Int) -> Color {
+        switch gear {
+        case 1: return .red
+        case 2: return .orange
+        case 3: return .yellow
+        case 4: return .cyan
+        default: return .mint
+        }
     }
 
     private var lifetimeSummaryCard: some View {
@@ -278,6 +364,9 @@ private struct TripDetailSheet: View {
                 VStack(spacing: 16) {
                     headerCard
                     economyGraphCard
+                    if !trip.gearBreakdown.isEmpty {
+                        savedTripGearBreakdownCard
+                    }
                     speedRPMGraphCard
                     fullStatsGrid
                 }
@@ -383,6 +472,50 @@ private struct TripDetailSheet: View {
         }
         .padding(16)
         .background(cardBackground)
+    }
+
+    private var savedTripGearBreakdownCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("MILEAGE BY GEAR", systemImage: "gearshape.2.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.cyan)
+                Spacer()
+                Text(units.economyUnit)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            Chart(trip.gearBreakdown) { item in
+                if let econ = units.convertEconomy(kmPerLiter: item.averageKmPerLiter) {
+                    BarMark(
+                        x: .value("Gear", "G\(item.gear)"),
+                        y: .value(units.economyUnit, econ)
+                    )
+                    .foregroundStyle(savedGearColor(item.gear))
+                    .cornerRadius(6)
+                    .annotation(position: .top) {
+                        Text(String(format: "%.0f", econ))
+                            .font(.caption2.weight(.bold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                    }
+                }
+            }
+            .frame(height: 135)
+        }
+        .padding(16)
+        .background(cardBackground)
+    }
+
+    private func savedGearColor(_ gear: Int) -> Color {
+        switch gear {
+        case 1: return .red
+        case 2: return .orange
+        case 3: return .yellow
+        case 4: return .cyan
+        default: return .mint
+        }
     }
 
     private var speedRPMGraphCard: some View {

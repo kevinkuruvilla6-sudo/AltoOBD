@@ -115,4 +115,18 @@ final class ELM327ParserTests: XCTestCase {
         let o2Bytes = try XCTUnwrap(ELM327Parser.extractMode01DataBytes(from: "41 14 5A FF\r>", pid: .o2SensorB1S1))
         XCTAssertEqual(try XCTUnwrap(ELM327Parser.decodeMode01Value(pid: .o2SensorB1S1, bytes: o2Bytes)), 0.45, accuracy: 0.001)
     }
+
+    func testAlto800CalculatedGearDetection() {
+        let profile = VehicleProfile.alto800CruzUK
+        // Stopped / idle -> Neutral (nil)
+        XCTAssertNil(ELM327Parser.estimateGear(rpm: 850, speedKmh: 0, profile: profile))
+        // Coasting with clutch in -> Neutral (nil)
+        XCTAssertNil(ELM327Parser.estimateGear(rpm: 850, speedKmh: 50, profile: profile))
+        // 1st through 5th gears
+        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 1500, speedKmh: 10, profile: profile), 1)
+        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 1850, speedKmh: 20, profile: profile), 2)
+        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 2280, speedKmh: 40, profile: profile), 3)
+        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 2340, speedKmh: 60, profile: profile), 4)
+        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 2560, speedKmh: 80, profile: profile), 5)
+    }
 }

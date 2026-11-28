@@ -112,6 +112,54 @@ struct VehicleProfile: Codable, Equatable {
     var currencySymbol: String
     var unitSystem: UnitSystem
     var keepScreenAwake: Bool
+    /// Expected RPM per km/h for gears 1 through 5 (used to calculate current gear from RPM / Speed).
+    var gearRatiosRPMPerKmh: [Double]
+
+    init(
+        name: String,
+        displacementLiters: Double,
+        volumetricEfficiency: Double,
+        fuelTankLiters: Double,
+        redlineRPM: Double,
+        maxGaugeRPM: Double,
+        coolantWarningCelsius: Double,
+        fuelPricePerLiter: Double,
+        currencySymbol: String,
+        unitSystem: UnitSystem,
+        keepScreenAwake: Bool,
+        gearRatiosRPMPerKmh: [Double] = [148.0, 92.0, 57.0, 39.0, 32.0]
+    ) {
+        self.name = name
+        self.displacementLiters = displacementLiters
+        self.volumetricEfficiency = volumetricEfficiency
+        self.fuelTankLiters = fuelTankLiters
+        self.redlineRPM = redlineRPM
+        self.maxGaugeRPM = maxGaugeRPM
+        self.coolantWarningCelsius = coolantWarningCelsius
+        self.fuelPricePerLiter = fuelPricePerLiter
+        self.currencySymbol = currencySymbol
+        self.unitSystem = unitSystem
+        self.keepScreenAwake = keepScreenAwake
+        self.gearRatiosRPMPerKmh = gearRatiosRPMPerKmh
+    }
+
+    /// Backwards-compatible decoder so existing saved profiles load without resetting settings.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        displacementLiters = try c.decode(Double.self, forKey: .displacementLiters)
+        volumetricEfficiency = try c.decode(Double.self, forKey: .volumetricEfficiency)
+        fuelTankLiters = try c.decode(Double.self, forKey: .fuelTankLiters)
+        redlineRPM = try c.decode(Double.self, forKey: .redlineRPM)
+        maxGaugeRPM = try c.decode(Double.self, forKey: .maxGaugeRPM)
+        coolantWarningCelsius = try c.decode(Double.self, forKey: .coolantWarningCelsius)
+        fuelPricePerLiter = try c.decode(Double.self, forKey: .fuelPricePerLiter)
+        currencySymbol = try c.decode(String.self, forKey: .currencySymbol)
+        unitSystem = try c.decode(UnitSystem.self, forKey: .unitSystem)
+        keepScreenAwake = try c.decode(Bool.self, forKey: .keepScreenAwake)
+        gearRatiosRPMPerKmh = try c.decodeIfPresent([Double].self, forKey: .gearRatiosRPMPerKmh)
+            ?? [148.0, 92.0, 57.0, 39.0, 32.0]
+    }
 
     static let alto800CruzUK = VehicleProfile(
         name: "Suzuki Alto 800 Cruz (UK)",
@@ -124,7 +172,8 @@ struct VehicleProfile: Codable, Equatable {
         fuelPricePerLiter: 1.45,
         currencySymbol: "£",
         unitSystem: .ukImperial,
-        keepScreenAwake: true
+        keepScreenAwake: true,
+        gearRatiosRPMPerKmh: [148.0, 92.0, 57.0, 39.0, 32.0]
     )
 
     static let alto1000UK = VehicleProfile(
@@ -138,7 +187,8 @@ struct VehicleProfile: Codable, Equatable {
         fuelPricePerLiter: 1.45,
         currencySymbol: "£",
         unitSystem: .ukImperial,
-        keepScreenAwake: true
+        keepScreenAwake: true,
+        gearRatiosRPMPerKmh: [135.0, 81.0, 51.0, 36.0, 29.0]
     )
 
     static let presets: [VehicleProfile] = [.alto800CruzUK, .alto1000UK]

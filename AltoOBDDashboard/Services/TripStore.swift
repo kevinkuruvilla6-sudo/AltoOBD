@@ -11,6 +11,7 @@ struct TripSample: Identifiable, Codable, Equatable {
     let kmPerLiter: Double?
     let coolantCelsius: Double?
     let co2GramsPerKm: Double?
+    let gear: Int?
 
     init(
         id: UUID = UUID(),
@@ -19,7 +20,8 @@ struct TripSample: Identifiable, Codable, Equatable {
         rpm: Double,
         kmPerLiter: Double?,
         coolantCelsius: Double?,
-        co2GramsPerKm: Double?
+        co2GramsPerKm: Double?,
+        gear: Int? = nil
     ) {
         self.id = id
         self.timestamp = timestamp
@@ -28,10 +30,38 @@ struct TripSample: Identifiable, Codable, Equatable {
         self.kmPerLiter = kmPerLiter
         self.coolantCelsius = coolantCelsius
         self.co2GramsPerKm = co2GramsPerKm
+        self.gear = gear
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        timestamp = try c.decode(Date.self, forKey: .timestamp)
+        speedKmh = try c.decode(Double.self, forKey: .speedKmh)
+        rpm = try c.decode(Double.self, forKey: .rpm)
+        kmPerLiter = try c.decodeIfPresent(Double.self, forKey: .kmPerLiter)
+        coolantCelsius = try c.decodeIfPresent(Double.self, forKey: .coolantCelsius)
+        co2GramsPerKm = try c.decodeIfPresent(Double.self, forKey: .co2GramsPerKm)
+        gear = try c.decodeIfPresent(Int.self, forKey: .gear)
     }
 }
 
-/// A completed or active driving trip with integrated distance, fuel consumption, engine extremes, and recorded graph samples.
+/// Aggregated fuel economy & usage stats for a single manual gear (1...5).
+struct GearMileageStat: Identifiable {
+    let gear: Int
+    let distanceKm: Double
+    let fuelLiters: Double
+    let seconds: Double
+
+    var id: Int { gear }
+
+    var averageKmPerLiter: Double? {
+        guard distanceKm > 0.02, fuelLiters > 0.002 else { return nil }
+        return distanceKm / fuelLiters
+    }
+}
+
+/// A completed or active driving trip with integrated distance, fuel consumption, per-gear mileage, and recorded graph samples.
 struct TripRecord: Identifiable, Codable, Equatable {
     let id: UUID
     var startDate: Date
@@ -46,6 +76,9 @@ struct TripRecord: Identifiable, Codable, Equatable {
     var fuelPricePerLiter: Double
     var currencySymbol: String
     var samples: [TripSample]
+    var gearDistanceKm: [Int: Double]
+    var gearFuelLiters: [Int: Double]
+    var gearSeconds: [Int: Double]
 
     init(
         id: UUID = UUID(),
@@ -60,7 +93,10 @@ struct TripRecord: Identifiable, Codable, Equatable {
         maxCoolantCelsius: Double? = nil,
         fuelPricePerLiter: Double = 1.45,
         currencySymbol: String = "£",
-        samples: [TripSample] = []
+        samples: [TripSample] = [],
+        gearDistanceKm: [Int: Double] = [:],
+        gearFuelLiters: [Int: Double] = [:],
+        gearSeconds: [Int: Double] = [:]
     ) {
         self.id = id
         self.startDate = startDate
@@ -75,9 +111,12 @@ struct TripRecord: Identifiable, Codable, Equatable {
         self.fuelPricePerLiter = fuelPricePerLiter
         self.currencySymbol = currencySymbol
         self.samples = samples
+        self.gearDistanceKm = gearDistanceKm
+        self.gearFuelLiters = gearFuelLiters
+        self.gearSeconds = gearSeconds
     }
 
-    /// Backwards-compatible decoder so older saved trips without `samples` still load cleanly.
+    /// Backwards-compatible decoder so older saved trips without `samples` or gear stats still load cleanly.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
@@ -93,6 +132,9 @@ struct TripRecord: Identifiable, Codable, Equatable {
         fuelPricePerLiter = try c.decode(Double.self, forKey: .fuelPricePerLiter)
         currencySymbol = try c.decode(String.self, forKey: .currencySymbol)
         samples = try c.decodeIfPresent([TripSample].self, forKey: .samples) ?? []
+        gearDistanceKm = try c.decodeIfPresent([Int: Double].self, forKey: .gearDistanceKm) ?? [:]
+        gearFuelLiters = try c.decodeIfPresent([Int: Double].self, forKey: .gearFuelLiters) ?? [:]
+        gearSeconds = try c.decodeIfPresent([Int: Double].self, forKey: .gearSeconds) ?? [:]
     }
 
     var totalDurationSeconds: Double {
@@ -129,10 +171,21 @@ struct TripRecord: Identifiable, Codable, Equatable {
         guard distanceKm > 0.05, fuelUsedLiters > 0.005 else { return nil }
         return (fuelUsedLiters * ELM327Parser.EmissionsEstimate.petrolCO2GramsPerLiter) / distanceKm
     }
+
+    /// Per-gear mileage breakdown for gears 1 through 5.
+    var gearBreakdown: [GearMileageStat] {
+        (1...5).compactMap { g in
+            let dist = gearDistanceKm[g] ?? 0
+            let fuel = gearFuelLiters[g] ?? 0
+            let secs = gearSeconds[g] ?? 0
+            guard secs > 0.5 || dist > 0.01 else { return nil }
+            return GearMileageStat(gear: g, distanceKm: dist, fuelLiters: fuel, seconds: secs)
+        }
+    }
 }
 
 /// Manages active trip integration (including while iPhone screen is locked in background BLE mode)
-/// and persists saved trips with graph samples to local JSON storage.
+/// and persists saved trips with graph samples and per-gear mileage to local JSON storage.
 @MainActor
 final class TripStore: ObservableObject {
     @Published var currentTrip: TripRecord
@@ -184,6 +237,13 @@ final class TripStore: ObservableObject {
             currentTrip.idleSeconds += dt
         }
 
+        // Accumulate per-gear distance, fuel, and time for Economy-by-Gear trending
+        if let gear = snapshot.estimatedGear {
+            currentTrip.gearDistanceKm[gear, default: 0] += deltaDistanceKm
+            currentTrip.gearFuelLiters[gear, default: 0] += deltaFuelLiters
+            currentTrip.gearSeconds[gear, default: 0] += dt
+        }
+
         if snapshot.speedKmh > currentTrip.maxSpeedKmh {
             currentTrip.maxSpeedKmh = snapshot.speedKmh
         }
@@ -196,7 +256,9 @@ final class TripStore: ObservableObject {
 
         // Update live economy trend chart (works in foreground and when locked in background)
         if let kpl = snapshot.smoothedKmPerLiter, snapshot.speedKmh >= 5.0 {
-            recentEconomyPoints.append(EconomyDataPoint(timestamp: now, speedKmh: snapshot.speedKmh, kmPerLiter: kpl))
+            recentEconomyPoints.append(
+                EconomyDataPoint(timestamp: now, speedKmh: snapshot.speedKmh, kmPerLiter: kpl, gear: snapshot.estimatedGear)
+            )
             if recentEconomyPoints.count > 120 {
                 recentEconomyPoints.removeFirst(recentEconomyPoints.count - 120)
             }
@@ -212,9 +274,9 @@ final class TripStore: ObservableObject {
                 rpm: snapshot.rpm,
                 kmPerLiter: snapshot.speedKmh >= 5.0 ? snapshot.smoothedKmPerLiter : nil,
                 coolantCelsius: snapshot.coolantTempCelsius,
-                co2GramsPerKm: snapshot.co2GramsPerKm
+                co2GramsPerKm: snapshot.co2GramsPerKm,
+                gear: snapshot.estimatedGear
             ))
-            // Keep memory bounded while preserving full trip shape (thin out every 2nd point if > 400)
             if currentTrip.samples.count > 400 {
                 currentTrip.samples = currentTrip.samples.enumerated()
                     .filter { $0.offset % 2 == 0 }
@@ -298,7 +360,7 @@ final class TripStore: ObservableObject {
         currentTrip = decoded
         recentEconomyPoints = Array(decoded.samples.compactMap { s -> EconomyDataPoint? in
             guard let kpl = s.kmPerLiter else { return nil }
-            return EconomyDataPoint(timestamp: s.timestamp, speedKmh: s.speedKmh, kmPerLiter: kpl)
+            return EconomyDataPoint(timestamp: s.timestamp, speedKmh: s.speedKmh, kmPerLiter: kpl, gear: s.gear)
         }.suffix(120))
     }
 

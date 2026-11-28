@@ -161,18 +161,20 @@ final class OBDCoordinator: ObservableObject {
             throttle = 11.0
         }
 
-        // Simulate 5-speed gearbox RPM ratios for Alto 800
+        // Simulate realistic 5-speed Suzuki Alto 800 gearbox ratios (148, 92, 57, 39, 32 RPM per km/h)
         let rpm: Double
-        if targetSpeedKmh < 2 {
+        if targetSpeedKmh < 4 {
             rpm = 850 + sin(t * 4.0) * 18
-        } else if targetSpeedKmh < 22 {
-            rpm = 1200 + targetSpeedKmh * 115
-        } else if targetSpeedKmh < 40 {
-            rpm = 1100 + targetSpeedKmh * 72
-        } else if targetSpeedKmh < 60 {
-            rpm = 1000 + targetSpeedKmh * 52
+        } else if targetSpeedKmh < 18 {
+            rpm = max(1100, targetSpeedKmh * 148.0) // 1st gear
+        } else if targetSpeedKmh < 34 {
+            rpm = targetSpeedKmh * 92.0             // 2nd gear
+        } else if targetSpeedKmh < 52 {
+            rpm = targetSpeedKmh * 57.0             // 3rd gear
+        } else if targetSpeedKmh < 68 {
+            rpm = targetSpeedKmh * 39.0             // 4th gear
         } else {
-            rpm = 950 + targetSpeedKmh * 38
+            rpm = targetSpeedKmh * 32.0             // 5th gear
         }
 
         // Simulate MAP (kPa) proportional to throttle/load (typical 28 kPa idle, 55-85 kPa cruise/accel)
@@ -251,6 +253,7 @@ final class OBDCoordinator: ObservableObject {
         snap.smokeRiskScore = emissions.smokeRiskScore
         snap.exhaustCleanliness = emissions.cleanliness
         snap.exhaustFactor = emissions.primaryFactor
+        snap.estimatedGear = ELM327Parser.estimateGear(rpm: rpm, speedKmh: targetSpeedKmh, profile: profile)
 
         telemetry = snap
         tripStore.recordTelemetry(snap, profile: profile)
@@ -461,6 +464,11 @@ final class OBDCoordinator: ObservableObject {
         telemetry.smokeRiskScore = emissions.smokeRiskScore
         telemetry.exhaustCleanliness = emissions.cleanliness
         telemetry.exhaustFactor = emissions.primaryFactor
+        telemetry.estimatedGear = ELM327Parser.estimateGear(
+            rpm: telemetry.rpm,
+            speedKmh: telemetry.speedKmh,
+            profile: profile
+        )
 
         tripStore.recordTelemetry(telemetry, profile: profile)
     }

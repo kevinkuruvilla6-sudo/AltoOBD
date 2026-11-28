@@ -457,4 +457,33 @@ enum ELM327Parser {
             primaryFactor: primaryFactor
         )
     }
+
+    // MARK: - Calculated Manual Gearbox Position (RPM / Speed Ratio)
+
+    /// Estimates the engaged gear (1...5) from Engine RPM and Vehicle Speed using the vehicle's gear ratios.
+    /// Returns `nil` when stopped, idling in Neutral, or when the clutch is pressed/slipping between gears.
+    static func estimateGear(rpm: Double, speedKmh: Double, profile: VehicleProfile) -> Int? {
+        guard speedKmh >= 4.0, rpm >= 950.0, !profile.gearRatiosRPMPerKmh.isEmpty else {
+            return nil
+        }
+
+        let observedRatio = rpm / speedKmh
+        var bestGear: Int?
+        var bestRelativeError = Double.greatestFiniteMagnitude
+
+        for (index, targetRatio) in profile.gearRatiosRPMPerKmh.enumerated() {
+            guard targetRatio > 0 else { continue }
+            let relError = abs(observedRatio - targetRatio) / targetRatio
+            if relError < bestRelativeError {
+                bestRelativeError = relError
+                bestGear = index + 1
+            }
+        }
+
+        // Accept match within ±22% tolerance (allows tyre wear / slight speed sensor lag while rejecting clutch-in coasting)
+        if bestRelativeError <= 0.22 {
+            return bestGear
+        }
+        return nil
+    }
 }
