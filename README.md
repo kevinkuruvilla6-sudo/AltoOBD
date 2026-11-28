@@ -88,6 +88,8 @@ Free Apple ID certificates expire after 7 days. To renew automatically over Wi-F
    - App reports *less* fuel than the pump → increase VE slightly (e.g. `82% → 86%`).
    - App reports *more* fuel than the pump → decrease VE slightly (e.g. `82% → 78%`).
 
-## Cockpit Setting: Keep Screen Awake While Driving
-- **ON:** Keeps your iPhone screen lit continuously while mounted on the dashboard so it doesn't auto-lock.
-- **OFF:** Lets your iPhone lock normally to save battery — background Bluetooth tracking continues recording live mileage and economy trends while locked.
+## Cockpit Settings: Theme & Keep Screen Awake
+- **Appearance (`Auto (iPhone)` / `Light` / `Dark`):** Choose under **Connect → Cockpit, Theme & Safety → Appearance**. **Light Mode** uses crisp silver-mist/white cards and high-contrast teal/emerald accents for bright daylight driving; **Dark Mode** keeps the deep obsidian night-cockpit layout; **Auto (iPhone)** follows your iPhone's system appearance automatically.
+- **Keep Screen Awake While Driving:**
+  - **ON:** Keeps your iPhone screen lit continuously while mounted on the dashboard so it doesn't auto-lock.
+  - **OFF:** Lets your iPhone lock normally to save battery — background Bluetooth tracking continues recording live mileage and economy trends while locked.
