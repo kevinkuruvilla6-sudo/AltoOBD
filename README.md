@@ -1,39 +1,93 @@
 # Alto OBD Dashboard (iOS / SwiftUI)
 
-A native iOS SwiftUI OBD-II dashboard tailored for the **Suzuki Alto 800 Cruz (UK)** (and compatible with the UK 1.0L K10B Alto or any EOBD petrol vehicle).
-
-## Key Features
-- **Live Cockpit Gauges:** Vector Speedometer & Tachometer with Alto 800 redline (6,000 RPM) and shift-point hints (`SHIFT UP` / `SHIFT DOWN`).
-- **Accurate Mileage Without a MAF Sensor:** Small 3-cylinder Suzuki ECUs (such as the 796cc F8D) typically expose **MAP (`010B`) + IAT (`010F`) + RPM (`010C`)** instead of a Mass Air Flow sensor. The app automatically uses MAF if present and seamlessly falls back to a **Speed-Density fuel calculation** (with STFT/LTFT fuel trim correction and a pump-calibration slider for Volumetric Efficiency).
-- **UK & Metric Units:** Defaults to **mph + UK Imperial MPG + £/L**, with instant switching to **km/L**, **L/100km**, or **US MPG**.
-- **Engine & Electrical Health:** Live Coolant Temperature (with overheat alert), Battery / Alternator Voltage (`0142` with `ATRV` fallback), Engine Load, Throttle Position, MAP kPa, Intake Air Temp, Short/Long Term Fuel Trims, and Ignition Timing.
-- **Trip Computer & Mileage History:** Tracks distance, fuel used, estimated trip cost (£), idle %, live Swift Charts economy curve, and saves trip history locally.
-- **Diagnostics & ELM327 Terminal:** Reads Stored (`Mode 03`) and Pending (`Mode 07`) fault codes with an offline Suzuki/EOBD code lookup table, supports clearing codes (`Mode 04`), shows auto-detected ECU PIDs, and includes a raw ELM327 AT command console.
-- **Built-In Alto 800 Demo Mode:** Test every gauge, chart, and fault alert immediately without being plugged into the car.
+A native iOS SwiftUI OBD-II cockpit dashboard built for the **Suzuki Alto 800 Cruz (UK)** — and compatible with the UK **1.0L K10B Alto** or any EOBD petrol vehicle.
 
 ---
 
-## Important iOS Bluetooth Requirement
-Apple's `CoreBluetooth` framework on iOS only supports **Bluetooth Low Energy (BLE 4.0 / 5.0)** OBD-II adapters — **not** older Bluetooth Classic 2.0/3.0 blue ELM327 dongles (which require Android SPP).
+## Features
 
-Compatible BLE adapters supported out of the box (`FFF0`, `FFE0`, `18F0`, `E7810A71-...`, plus dynamic GATT UART discovery):
-- **Veepeak OBDCheck BLE / BLE+**
-- **Vgate iCar Pro BLE 4.0**
-- **OBDLink CX**
-- **LELink / Generic ELM327 BLE 4.0+ adapters**
+### 1. Live Cockpit Dashboard
+- **Custom Vector Gauges:** Speedometer (`mph` or `km/h`) and Tachometer with Suzuki Alto 800 `6,000 RPM` redline and smart gear-shift hints (`GEAR 4`, `SHIFT → 5`, etc.).
+- **Calculated 5-Speed Manual Gear Indicator (`Neutral`, `Gear 1`–`Gear 5`):** Automatically detects the engaged gear from raw ECU `RPM ÷ Speed (km/h)` (works identically in UK `mph` and Metric `km/h` display modes) with Neutral / clutch-in detection.
+- **Accurate Mileage Without a MAF Sensor:** Small 3-cylinder Suzuki ECUs (such as the 796cc F8D) typically expose **MAP (`010B`) + IAT (`010F`) + RPM (`010C`)** rather than a Mass Air Flow sensor. The app automatically uses MAF if supported and seamlessly falls back to a **Speed-Density fuel calculation** with Short/Long Term Fuel Trim correction and a pump-calibration slider.
+- **Exhaust & Emissions ($\text{CO}_2$ + Smoke / Rich-Burn Risk):**
+  - Calculates live **`g CO₂/km`**, **`g/min`**, **Trip `kg CO₂`**, and **Lifetime `kg CO₂`** from petrol burn (`2.31 kg CO₂` per litre).
+  - Estimates a **0–100% Smoke / Combustion Cleanliness Risk** (`Clean Burn`, `Cold Warmup`, `Elevated Output`, `Rich / High Risk`) using coolant warmup (`< 65°C` cold catalyst), rich/lean fuel trims (`STFT + LTFT`), heavy engine load enrichment, and Check Engine status. *(Note: Petrol OBD-II ECUs do not have a physical tailpipe soot sensor, so smoke risk is an ECU-derived estimate.)*
+- **Live Engine & Electrical Health Grid:** Coolant Temperature (with overheat alert), Battery / Alternator Voltage (`0142` with `ATRV` fallback), Engine Load, Throttle Position, Manifold Pressure (`MAP`), Intake Air Temp (`IAT`), Short/Long Term Fuel Trims, Ignition Timing, **O2 Lambda Sensor (`B1S1`)**, **Fuel System Loop (`Closed` / `Open`)**, **Intake Vacuum (`Baro - MAP`)**, and **Current Gear**.
+
+### 2. Background Tracking, Mileage Trending & Saved Trip Graphs
+- **Tracks While iPhone Is Locked:** Configured with iOS `UIBackgroundModes` (`bluetooth-central`) and `CoreBluetooth` state restoration so live distance, fuel burned, $\text{CO}_2$, and the **Live Economy Trend** graph keep updating even when your iPhone is locked in your pocket. Active trips auto-checkpoint every 10 seconds.
+- **Toggleable Gear Overlay on Live Economy Trend (`Gear: ON / OFF`):** Color-codes live MPG points by gear (`G1`–`G5`) so you can see how gear choice affects fuel economy in real time.
+- **Mileage by Gear (1–5) Bar Chart:** Compares average MPG / km/L across gears 1 through 5.
+- **Tappable Saved Trips Popup:** Tap **Save & Reset** to store a trip, then tap any saved trip row to open a full **Trip Summary** popup with interactive **Mileage**, **Mileage by Gear**, and **Speed & RPM** graphs plus complete trip statistics.
+
+### 3. Diagnostics & UK MOT Readiness
+- **UK MOT / Emissions Readiness Monitors (`0101`):** Displays live readiness status (`OK` / `Wait`) for Misfire, Fuel System, Components, Catalyst, EVAP System, O2 Sensor, and O2 Heater.
+- **Fault Code Scanner & Clearer:** Reads Stored (`Mode 03`) and Pending (`Mode 07`) DTCs with a built-in offline Suzuki / EOBD fault description database, plus Mode `04` code clearing with safety confirmation.
+- **Supported PIDs & ELM327 Terminal:** Auto-detects supported ECU sensors and includes a raw AT command console (`ATI`, `ATRV`, `ATDP`, `010C`, etc.).
+
+### 4. Built-In Suzuki Alto 800 Demo Mode
+- Preview every gauge, live gear shift, $\text{CO}_2$/smoke meter, mileage-by-gear chart, and simulated fault alert indoors without being plugged into the car (**Connect → Suzuki Alto 800 Demo Mode**).
 
 ---
 
-## Opening & Running on iPhone
-1. Copy the `AltoOBDDashboard` folder to a Mac with **Xcode 15 or newer**.
-2. Double-click **`AltoOBDDashboard.xcodeproj`** (or run `xcodegen generate` if you prefer regenerating from `project.yml`).
-3. Select the **AltoOBDDashboard** target -> **Signing & Capabilities** -> pick your Apple ID **Team** (free personal Apple Developer account works for running on your own iPhone).
-4. Plug in your iPhone, select it as the build destination, and click **Run (`Cmd + R`)**.
-5. To preview before going to the car, open the **Connect** tab and enable **Suzuki Alto 800 Demo Mode**.
+## Calculated 5-Speed Gear Logic (UK `mph` Reference)
+
+Under the international OBD-II standard (`PID 01 0D`), all ECUs transmit raw speed in **`km/h`** (even on UK `mph` cars). The app computes `RPM ÷ ECU km/h` internally with a `±22%` tolerance and displays your speed in UK `mph`:
+
+| Gear | Target (`RPM / km/h`) | Equivalent (`RPM / mph`) | Example UK Speed & RPM |
+| :---: | :---: | :---: | :--- |
+| **1st** | `148` | `~238` | `10 mph` → `~2,380 RPM` |
+| **2nd** | `92` | `~148` | `20 mph` → `~2,960 RPM` |
+| **3rd** | `57` | `~92` | `30 mph` → `~2,750 RPM` |
+| **4th** | `39` | `~63` | `40 mph` → `~2,510 RPM` |
+| **5th** | `32` | `~51` | `50 mph` → `~2,570 RPM` / `60 mph` → `~3,090 RPM` |
+
+*(Stopped `< 4 km/h` or `< 950 RPM` / clutch pressed reports **Neutral**.)*
+
+---
+
+## Bluetooth OBD-II Adapter & Splitter Compatibility
+
+- **iOS BLE Requirement:** Apple `CoreBluetooth` requires a **Bluetooth Low Energy (BLE 4.0 / 5.0)** ELM327 adapter (e.g., *Veepeak OBDCheck BLE*, *Vgate iCar Pro BLE 4.0*, *OBDLink CX*, *LELink*, or BLE ELM327 v1.5/v2.1 clones). Older **Bluetooth Classic 2.0/3.0** blue mini dongles are blocked by iOS.
+- **Do NOT pair in iPhone Settings → Bluetooth:** Turn ignition ON, open **Alto OBD → Connect**, and tap **Scan BLE** directly inside the app.
+- **Broad ELM327 BLE Support:** Supports `FFF0`, `FFE0` (HM-10/CC2541/JDY-23), `18F0`, `AE30`/`AF30`, LELink, Nordic UART, ISSC Transparent UART, unnamed BLE devices, a live **ELM327 Connection Log**, and a manual **ECU Protocol Picker** (`ATSP0` Auto, `ATSP6` CAN, `ATSP5` KWP Fast, `ATSP4` KWP 5-Baud, `ATSP3` ISO 9141-2).
+- **Using an OBD-II Splitter:** Always test the BLE adapter solo first. If you share the port with a second OBD RPM display on a passive Y-splitter and readings flicker/freeze, both units are polling the ECU simultaneously (use an active/switched OBD-II splitter to avoid bus collisions). Also note Pin 16 (`+12V`) is typically always live when parked — use an auto-sleep BLE adapter or unplug if parked for several days.
+
+---
+
+## Installing on iPhone Without a Mac (Windows + GitHub Actions + Sideloadly)
+
+This repository includes a GitHub Actions workflow (`.github/workflows/build-ipa.yml`) that uses XcodeGen on GitHub's free macOS runners to build **`AltoOBDDashboard.ipa`** automatically on every push to `main`.
+
+### 1. Build & Download the `.ipa`
+1. Push your changes to GitHub (`git push`).
+2. Open the **Actions** tab → click the latest green **Build iOS IPA (Unsigned)** run → click **Summary** (top-left).
+3. Scroll to **Artifacts** and download **`AltoOBDDashboard-iOS-IPA`**, then unzip it to get **`AltoOBDDashboard.ipa`**.
+
+### 2. Install onto iPhone from Windows
+1. Install **[Sideloadly](https://sideloadly.io/)** along with Apple's direct web installers for **iTunes** and **iCloud** (not the Microsoft Store versions).
+2. Connect your iPhone via USB, tap **Trust This Computer**, drag **`AltoOBDDashboard.ipa`** into Sideloadly, enter your Apple ID (free account works), and click **Start**.
+3. On your iPhone:
+   - **Settings → General → VPN & Device Management** → tap your Apple ID → **Trust**.
+   - **Settings → Privacy & Security → Developer Mode** → toggle **ON** (reboots once).
+
+### 3. Automatic Wi-Fi Refresh (No Cable Every 7 Days)
+Free Apple ID certificates expire after 7 days. To renew automatically over Wi-Fi:
+1. Connect iPhone via USB, open **iTunes**, click the small **iPhone icon** next to `♫ Music`, scroll to **Options**, tick **"Sync with this iPhone over Wi-Fi"** (leave *"Automatically sync when connected"* unchecked), and click **Apply**.
+2. Keep **Sideloadly Daemon** running in your Windows system tray (default **Refresh timeout: 96 hrs** automatically renews **Alto OBD** every 4 days whenever your PC and iPhone share the same Wi-Fi).
+
+*(If you have a Mac with Xcode 15+, you can also open `AltoOBDDashboard.xcodeproj` or run `xcodegen generate`, select your Apple ID Team under Signing & Capabilities, and press `Cmd + R`.)*
+
+---
 
 ## Calibrating Mileage (MPG) to Your Alto 800
-1. Fill your tank full and tap **Save & Reset** on the **Mileage** tab.
-2. Drive normally, then refill to full and note the actual litres pumped vs. the app's `Fuel Burned`.
-3. In **Connect -> Alto 800 Cruz Calibration**, adjust **Volumetric Efficiency** (default `82%`) up or down proportionally:
-   - App reports *less* fuel than the pump -> increase VE slightly (e.g., `82% -> 86%`).
-   - App reports *more* fuel than the pump -> decrease VE slightly (e.g., `82% -> 78%`).
+1. Fill your petrol tank full and tap **Save & Reset** on the **Mileage** tab.
+2. Drive normally, refill to full, and compare litres pumped against **Fuel Burned** in the app.
+3. In **Connect → Alto 800 Cruz Calibration**, adjust **Volumetric Efficiency** (default `82%`) proportionally:
+   - App reports *less* fuel than the pump → increase VE slightly (e.g. `82% → 86%`).
+   - App reports *more* fuel than the pump → decrease VE slightly (e.g. `82% → 78%`).
+
+## Cockpit Setting: Keep Screen Awake While Driving
+- **ON:** Keeps your iPhone screen lit continuously while mounted on the dashboard so it doesn't auto-lock.
+- **OFF:** Lets your iPhone lock normally to save battery — background Bluetooth tracking continues recording live mileage and economy trends while locked.
