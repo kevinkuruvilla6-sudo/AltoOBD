@@ -38,17 +38,29 @@ struct TelemetrySnapshot {
 
     // Air, fuel & ignition
     var manifoldPressureKpa: Double? = nil   // MAP
+    var barometricPressureKpa: Double? = nil // Ambient Baro (default ~101 kPa)
     var mafGramsPerSec: Double? = nil        // MAF (if ECU supports it)
     var shortTermFuelTrimPercent: Double? = nil
     var longTermFuelTrimPercent: Double? = nil
     var timingAdvanceDegrees: Double? = nil
+    var o2SensorB1S1Voltage: Double? = nil   // Upstream Lambda voltage (0.1 - 0.9 V)
+    var fuelSystemLoop: String? = nil        // Closed Loop (O2) / Open Loop (Cold/Load)
     var fuelTankLevelPercent: Double? = nil  // Optional (not all Alto ECUs expose PID 2F)
 
     // Counters & Diagnostics
     var runTimeSeconds: Int = 0
     var distanceSinceCodesClearedKm: Double? = nil
+    var distanceWithMILOnKm: Double? = nil
     var milOn: Bool = false
     var dtcCount: Int = 0
+    var readinessMonitors: [ELM327Parser.ReadinessMonitor] = []
+
+    /// Calculated engine intake manifold vacuum in kPa (Barometric - MAP). Healthy idle ~60-75 kPa vacuum.
+    var manifoldVacuumKpa: Double? {
+        guard let map = manifoldPressureKpa else { return nil }
+        let baro = barometricPressureKpa ?? 101.3
+        return max(0, baro - map)
+    }
 
     // Derived mileage metrics
     var fuelFlowLitersPerHour: Double = 0

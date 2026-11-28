@@ -10,6 +10,7 @@ struct DiagnosticsView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     milStatusCard
+                    motReadinessCard
                     dtcResultsCard
                     supportedPIDsCard
                     terminalCard
@@ -87,6 +88,54 @@ struct DiagnosticsView: View {
                 }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.orange)
+            }
+        }
+        .padding(16)
+        .background(cardBackground)
+    }
+
+    private var motReadinessCard: some View {
+        let monitors = coordinator.telemetry.readinessMonitors
+        let readyCount = monitors.filter(\.isReady).count
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("UK MOT / EMISSIONS READINESS")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .tracking(0.8)
+                Spacer()
+                if !monitors.isEmpty {
+                    Text("\(readyCount)/\(monitors.count) Ready")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(readyCount == monitors.count ? .green : .orange)
+                }
+            }
+
+            if monitors.isEmpty {
+                Text("Connect to your Suzuki Alto 800 to inspect Catalyst, O2 Sensor, Misfire, and Fuel System readiness monitors.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    ForEach(monitors) { monitor in
+                        HStack(spacing: 6) {
+                            Image(systemName: monitor.isReady ? "checkmark.circle.fill" : "clock.fill")
+                                .font(.caption)
+                                .foregroundStyle(monitor.isReady ? .green : .orange)
+                            Text(monitor.name)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Spacer()
+                            Text(monitor.isReady ? "OK" : "Wait")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(monitor.isReady ? .green : .orange)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    }
+                }
             }
         }
         .padding(16)

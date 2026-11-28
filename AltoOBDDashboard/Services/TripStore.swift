@@ -2,7 +2,36 @@ import Foundation
 import Combine
 import SwiftUI
 
-/// A completed or active driving trip with integrated distance, fuel consumption, and engine extremes.
+/// Time-series sample recorded during a trip so saved trips display full interactive graphs when tapped.
+struct TripSample: Identifiable, Codable, Equatable {
+    let id: UUID
+    let timestamp: Date
+    let speedKmh: Double
+    let rpm: Double
+    let kmPerLiter: Double?
+    let coolantCelsius: Double?
+    let co2GramsPerKm: Double?
+
+    init(
+        id: UUID = UUID(),
+        timestamp: Date,
+        speedKmh: Double,
+        rpm: Double,
+        kmPerLiter: Double?,
+        coolantCelsius: Double?,
+        co2GramsPerKm: Double?
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.speedKmh = speedKmh
+        self.rpm = rpm
+        self.kmPerLiter = kmPerLiter
+        self.coolantCelsius = coolantCelsius
+        self.co2GramsPerKm = co2GramsPerKm
+    }
+}
+
+/// A completed or active driving trip with integrated distance, fuel consumption, engine extremes, and recorded graph samples.
 struct TripRecord: Identifiable, Codable, Equatable {
     let id: UUID
     var startDate: Date
@@ -16,6 +45,7 @@ struct TripRecord: Identifiable, Codable, Equatable {
     var maxCoolantCelsius: Double?
     var fuelPricePerLiter: Double
     var currencySymbol: String
+    var samples: [TripSample]
 
     init(
         id: UUID = UUID(),
@@ -29,7 +59,8 @@ struct TripRecord: Identifiable, Codable, Equatable {
         maxRPM: Double = 0,
         maxCoolantCelsius: Double? = nil,
         fuelPricePerLiter: Double = 1.45,
-        currencySymbol: String = "£"
+        currencySymbol: String = "£",
+        samples: [TripSample] = []
     ) {
         self.id = id
         self.startDate = startDate
@@ -43,6 +74,25 @@ struct TripRecord: Identifiable, Codable, Equatable {
         self.maxCoolantCelsius = maxCoolantCelsius
         self.fuelPricePerLiter = fuelPricePerLiter
         self.currencySymbol = currencySymbol
+        self.samples = samples
+    }
+
+    /// Backwards-compatible decoder so older saved trips without `samples` still load cleanly.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        startDate = try c.decode(Date.self, forKey: .startDate)
+        endDate = try c.decode(Date.self, forKey: .endDate)
+        distanceKm = try c.decode(Double.self, forKey: .distanceKm)
+        fuelUsedLiters = try c.decode(Double.self, forKey: .fuelUsedLiters)
+        idleSeconds = try c.decode(Double.self, forKey: .idleSeconds)
+        movingSeconds = try c.decode(Double.self, forKey: .movingSeconds)
+        maxSpeedKmh = try c.decode(Double.self, forKey: .maxSpeedKmh)
+        maxRPM = try c.decode(Double.self, forKey: .maxRPM)
+        maxCoolantCelsius = try c.decodeIfPresent(Double.self, forKey: .maxCoolantCelsius)
+        fuelPricePerLiter = try c.decode(Double.self, forKey: .fuelPricePerLiter)
+        currencySymbol = try c.decode(String.self, forKey: .currencySymbol)
+        samples = try c.decodeIfPresent([TripSample].self, forKey: .samples) ?? []
     }
 
     var totalDurationSeconds: Double {
@@ -81,7 +131,8 @@ struct TripRecord: Identifiable, Codable, Equatable {
     }
 }
 
-/// Manages active trip integration and persists saved trips to local JSON storage.
+/// Manages active trip integration (including while iPhone screen is locked in background BLE mode)
+/// and persists saved trips with graph samples to local JSON storage.
 @MainActor
 final class TripStore: ObservableObject {
     @Published var currentTrip: TripRecord
@@ -89,14 +140,19 @@ final class TripStore: ObservableObject {
     @Published private(set) var recentEconomyPoints: [EconomyDataPoint] = []
 
     private var lastUpdateTimestamp: Date?
+    private var lastSampleRecordedAt: Date?
+    private var lastActiveSaveAt: Date = Date()
     private let fileURL: URL
+    private let activeTripURL: URL
 
     init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         self.fileURL = docs.appendingPathComponent("alto_obd_trips.json")
+        self.activeTripURL = docs.appendingPathComponent("alto_obd_active_trip.json")
         self.currentTrip = TripRecord()
         loadTrips()
+        loadActiveTrip()
     }
 
     func recordTelemetry(_ snapshot: TelemetrySnapshot, profile: VehicleProfile) {
@@ -108,8 +164,8 @@ final class TripStore: ObservableObject {
 
         guard let prev = lastUpdateTimestamp else { return }
         let dt = now.timeIntervalSince(prev)
-        // Ignore stale gaps (> 5 seconds) to avoid huge distance jumps on reconnect
-        guard dt > 0.02 && dt < 5.0 else { return }
+        // Allow up to 15s gaps so slightly slower background BLE intervals still integrate accurately
+        guard dt > 0.02 && dt < 15.0 else { return }
 
         // Only accumulate when engine is running
         guard snapshot.rpm > 200 else { return }
@@ -138,11 +194,38 @@ final class TripStore: ObservableObject {
             currentTrip.maxCoolantCelsius = max(currentTrip.maxCoolantCelsius ?? coolant, coolant)
         }
 
+        // Update live economy trend chart (works in foreground and when locked in background)
         if let kpl = snapshot.smoothedKmPerLiter, snapshot.speedKmh >= 5.0 {
             recentEconomyPoints.append(EconomyDataPoint(timestamp: now, speedKmh: snapshot.speedKmh, kmPerLiter: kpl))
-            if recentEconomyPoints.count > 90 {
-                recentEconomyPoints.removeFirst(recentEconomyPoints.count - 90)
+            if recentEconomyPoints.count > 120 {
+                recentEconomyPoints.removeFirst(recentEconomyPoints.count - 120)
             }
+        }
+
+        // Record a downsampled TripSample every ~2 seconds for the saved-trip detail popup graphs
+        let shouldSample = lastSampleRecordedAt.map { now.timeIntervalSince($0) >= 2.0 } ?? true
+        if shouldSample {
+            lastSampleRecordedAt = now
+            currentTrip.samples.append(TripSample(
+                timestamp: now,
+                speedKmh: snapshot.speedKmh,
+                rpm: snapshot.rpm,
+                kmPerLiter: snapshot.speedKmh >= 5.0 ? snapshot.smoothedKmPerLiter : nil,
+                coolantCelsius: snapshot.coolantTempCelsius,
+                co2GramsPerKm: snapshot.co2GramsPerKm
+            ))
+            // Keep memory bounded while preserving full trip shape (thin out every 2nd point if > 400)
+            if currentTrip.samples.count > 400 {
+                currentTrip.samples = currentTrip.samples.enumerated()
+                    .filter { $0.offset % 2 == 0 }
+                    .map(\.element)
+            }
+        }
+
+        // Periodically checkpoint active trip so background/lock-screen progress is never lost
+        if now.timeIntervalSince(lastActiveSaveAt) >= 10.0 {
+            lastActiveSaveAt = now
+            persistActiveTrip()
         }
     }
 
@@ -163,6 +246,13 @@ final class TripStore: ObservableObject {
         )
         recentEconomyPoints.removeAll()
         lastUpdateTimestamp = nil
+        lastSampleRecordedAt = nil
+        try? FileManager.default.removeItem(at: activeTripURL)
+    }
+
+    func deleteTrip(_ trip: TripRecord) {
+        savedTrips.removeAll { $0.id == trip.id }
+        persistTrips()
     }
 
     func deleteTrips(at offsets: IndexSet) {
@@ -198,5 +288,22 @@ final class TripStore: ObservableObject {
     private func persistTrips() {
         guard let data = try? JSONEncoder().encode(savedTrips) else { return }
         try? data.write(to: fileURL, options: [.atomic])
+    }
+
+    private func loadActiveTrip() {
+        guard let data = try? Data(contentsOf: activeTripURL),
+              let decoded = try? JSONDecoder().decode(TripRecord.self, from: data) else {
+            return
+        }
+        currentTrip = decoded
+        recentEconomyPoints = Array(decoded.samples.compactMap { s -> EconomyDataPoint? in
+            guard let kpl = s.kmPerLiter else { return nil }
+            return EconomyDataPoint(timestamp: s.timestamp, speedKmh: s.speedKmh, kmPerLiter: kpl)
+        }.suffix(120))
+    }
+
+    private func persistActiveTrip() {
+        guard let data = try? JSONEncoder().encode(currentTrip) else { return }
+        try? data.write(to: activeTripURL, options: [.atomic])
     }
 }

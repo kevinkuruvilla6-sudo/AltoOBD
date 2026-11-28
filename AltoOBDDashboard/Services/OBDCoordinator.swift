@@ -96,7 +96,7 @@ final class OBDCoordinator: ObservableObject {
             bleManager.disconnect()
             isDemoMode = true
             demoElapsedSeconds = 0
-            supportedPIDs = [0x01, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x1F, 0x2F, 0x31, 0x42]
+            supportedPIDs = [0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x11, 0x14, 0x1F, 0x21, 0x2F, 0x31, 0x33, 0x42]
             startDemoPolling()
         } else {
             isDemoMode = false
@@ -219,15 +219,29 @@ final class OBDCoordinator: ObservableObject {
         snap.intakeAirTempCelsius = iat
         snap.batteryVoltage = voltage
         snap.manifoldPressureKpa = mapKpa
+        snap.barometricPressureKpa = 101.3
         snap.mafGramsPerSec = nil
         snap.shortTermFuelTrimPercent = stft
         snap.longTermFuelTrimPercent = ltft
         snap.timingAdvanceDegrees = 12.0 + (rpm / 400.0)
+        // Simulate healthy upstream O2 lambda sensor oscillating between 0.15V and 0.85V
+        snap.o2SensorB1S1Voltage = 0.50 + sin(t * 3.8) * 0.34
+        snap.fuelSystemLoop = coolant < 65 ? "Open Loop (Cold)" : (load > 82 ? "Open Loop (Load)" : "Closed Loop (O2)")
         snap.fuelTankLevelPercent = max(5.0, 68.0 - (tripStore.currentTrip.fuelUsedLiters / profile.fuelTankLiters) * 100.0)
         snap.runTimeSeconds = Int(t)
         snap.distanceSinceCodesClearedKm = 1420 + tripStore.currentTrip.distanceKm
+        snap.distanceWithMILOnKm = demoInjectedFault ? 12.4 : 0
         snap.milOn = demoInjectedFault
         snap.dtcCount = demoInjectedFault ? 1 : 0
+        snap.readinessMonitors = [
+            ELM327Parser.ReadinessMonitor(name: "Misfire", isReady: true),
+            ELM327Parser.ReadinessMonitor(name: "Fuel System", isReady: true),
+            ELM327Parser.ReadinessMonitor(name: "Components", isReady: true),
+            ELM327Parser.ReadinessMonitor(name: "Catalyst", isReady: !demoInjectedFault),
+            ELM327Parser.ReadinessMonitor(name: "O2 Sensor", isReady: true),
+            ELM327Parser.ReadinessMonitor(name: "O2 Heater", isReady: true),
+            ELM327Parser.ReadinessMonitor(name: "EVAP System", isReady: true)
+        ]
         snap.fuelFlowLitersPerHour = fuel.fuelLitersPerHour
         snap.instantKmPerLiter = fuel.instantKmPerLiter
         snap.smoothedKmPerLiter = smoothedKmPerLiter
@@ -270,7 +284,7 @@ final class OBDCoordinator: ObservableObject {
                     await self.pollPID(.calculatedEngineLoad)
                 }
 
-                // Medium tier (every 4th cycle): Coolant, IAT, Fuel Trims, Battery Voltage
+                // Medium tier (every 4th cycle): Coolant, IAT, Fuel Trims, O2 Lambda, Fuel Loop, Battery Voltage
                 if cycleCount % 4 == 0 {
                     await self.pollPID(.coolantTemperature)
                     await self.pollPID(.intakeAirTemperature)
@@ -281,13 +295,22 @@ final class OBDCoordinator: ObservableObject {
                     if self.isPIDSupported(.longTermFuelTrimB1) {
                         await self.pollPID(.longTermFuelTrimB1)
                     }
+                    if self.isPIDSupported(.o2SensorB1S1) {
+                        await self.pollPID(.o2SensorB1S1)
+                    }
+                    if self.isPIDSupported(.fuelSystemStatus) {
+                        await self.pollFuelSystemStatus()
+                    }
                 }
 
-                // Slow tier (every 12th cycle): MIL status, Timing, Run time, Fuel Level
+                // Slow tier (every 12th cycle): MIL/MOT Readiness, Timing, Baro, Run time, Fuel Level
                 if cycleCount % 12 == 0 {
                     await self.pollMonitorStatus()
                     if self.isPIDSupported(.timingAdvance) {
                         await self.pollPID(.timingAdvance)
+                    }
+                    if self.isPIDSupported(.barometricPressure) {
+                        await self.pollPID(.barometricPressure)
                     }
                     if self.isPIDSupported(.fuelTankLevel) {
                         await self.pollPID(.fuelTankLevel)
@@ -298,13 +321,22 @@ final class OBDCoordinator: ObservableObject {
                     if self.isPIDSupported(.distanceSinceCodesCleared) {
                         await self.pollPID(.distanceSinceCodesCleared)
                     }
+                    if self.isPIDSupported(.distanceWithMILOn) {
+                        await self.pollPID(.distanceWithMILOn)
+                    }
                 }
 
-                // Recompute live fuel consumption & integrate trip
+                // Recompute live fuel consumption, emissions & integrate trip
                 self.recalculateDerivedFuelAndTrip()
                 cycleCount += 1
 
-                try? await Task.sleep(nanoseconds: 80_000_000)
+                // When the iPhone is locked/backgrounded, avoid long sleeps because iOS suspends timers;
+                // letting the next BLE GATT request fire immediately keeps the bluetooth-central wake loop alive!
+                if UIApplication.shared.applicationState == .active {
+                    try? await Task.sleep(nanoseconds: 80_000_000)
+                } else {
+                    await Task.yield()
+                }
             }
         }
     }
@@ -349,16 +381,27 @@ final class OBDCoordinator: ObservableObject {
         case .shortTermFuelTrimB1: telemetry.shortTermFuelTrimPercent = value
         case .longTermFuelTrimB1: telemetry.longTermFuelTrimPercent = value
         case .intakeManifoldPressure: telemetry.manifoldPressureKpa = value
+        case .barometricPressure: telemetry.barometricPressureKpa = value
         case .timingAdvance: telemetry.timingAdvanceDegrees = value
         case .intakeAirTemperature: telemetry.intakeAirTempCelsius = value
         case .mafAirFlowRate: telemetry.mafGramsPerSec = value
         case .throttlePosition: telemetry.throttlePositionPercent = value
+        case .o2SensorB1S1: telemetry.o2SensorB1S1Voltage = value
         case .runTimeSinceStart: telemetry.runTimeSeconds = Int(value)
         case .fuelTankLevel: telemetry.fuelTankLevelPercent = value
         case .distanceSinceCodesCleared: telemetry.distanceSinceCodesClearedKm = value
+        case .distanceWithMILOn: telemetry.distanceWithMILOnKm = value
         case .controlModuleVoltage: telemetry.batteryVoltage = value
         default: break
         }
+    }
+
+    private func pollFuelSystemStatus() async {
+        guard let raw = try? await bleManager.sendCommand(OBDPID.fuelSystemStatus.command, timeout: 1.8),
+              let status = ELM327Parser.decodeFuelSystemStatus(from: raw) else {
+            return
+        }
+        telemetry.fuelSystemLoop = status
     }
 
     private func pollBatteryVoltage() async {
@@ -383,6 +426,7 @@ final class OBDCoordinator: ObservableObject {
         }
         telemetry.milOn = status.milOn
         telemetry.dtcCount = status.dtcCount
+        telemetry.readinessMonitors = status.readinessMonitors
     }
 
     private func recalculateDerivedFuelAndTrip() {

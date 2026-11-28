@@ -67,6 +67,9 @@ struct DashboardView: View {
                     // Exhaust CO2 & Combustion Cleanliness / Smoke Risk Card
                     emissionsCard
 
+                    // Live ECU & MOT Diagnostics Summary Bar
+                    quickDiagnosticsBar
+
                     // Vital Engine & Electrical Health Grid
                     vitalsGridSection
                 }
@@ -351,6 +354,36 @@ struct DashboardView: View {
         }
     }
 
+    private var quickDiagnosticsBar: some View {
+        let readyCount = snap.readinessMonitors.filter(\.isReady).count
+        let totalMonitors = snap.readinessMonitors.count
+        let milActive = snap.milOn || snap.dtcCount > 0
+
+        return Button(action: onOpenDiagnostics) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Label("ECU DIAGNOSTICS", systemImage: milActive ? "exclamationmark.triangle.fill" : "checkmark.shield.fill")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(milActive ? .orange : .green)
+                    Text(milActive ? "\(max(snap.dtcCount, 1)) Fault Code(s) Active" : "No Engine Faults • MOT Ready")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                    Text("Fuel Loop: \(snap.fuelSystemLoop ?? "Waiting…") • Readiness: \(totalMonitors > 0 ? "\(readyCount)/\(totalMonitors)" : "--")")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(14)
+            .background(cardBackground)
+        }
+        .buttonStyle(.plain)
+    }
+
     private var vitalsGridSection: some View {
         let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
@@ -438,6 +471,46 @@ struct DashboardView: View {
                     value: snap.timingAdvanceDegrees.map { String(format: "%.1f°", $0) } ?? "--",
                     subtitle: "Run \(formatDuration(snap.runTimeSeconds))",
                     tint: .purple
+                )
+
+                // Upstream O2 Lambda Sensor Voltage (B1S1)
+                vitalTile(
+                    icon: "waveform.path.ecg",
+                    title: "O2 Lambda (B1S1)",
+                    value: snap.o2SensorB1S1Voltage.map { String(format: "%.2f V", $0) } ?? "--",
+                    subtitle: o2StatusText(snap.o2SensorB1S1Voltage),
+                    tint: o2Color(snap.o2SensorB1S1Voltage)
+                )
+
+                // Fuel System Control Loop (Closed vs Open Loop)
+                vitalTile(
+                    icon: "arrow.triangle.2.circlepath",
+                    title: "Fuel Loop",
+                    value: snap.fuelSystemLoop.map { $0.replacingOccurrences(of: " (O2)", with: "") } ?? "--",
+                    subtitle: (snap.fuelSystemLoop?.contains("Closed") ?? false) ? "O2 Efficient Control" : "Warmup / Load Mode",
+                    tint: (snap.fuelSystemLoop?.contains("Closed") ?? false) ? .green : .orange
+                )
+
+                // Engine Manifold Vacuum (Baro - MAP)
+                vitalTile(
+                    icon: "gauge.low",
+                    title: "Intake Vacuum",
+                    value: snap.manifoldVacuumKpa.map { String(format: "%.0f kPa", $0) } ?? "--",
+                    subtitle: vacuumStatusText(vacuum: snap.manifoldVacuumKpa, rpm: snap.rpm),
+                    tint: .cyan
+                )
+
+                // Distance Since Codes Cleared (MOT Readiness Check)
+                vitalTile(
+                    icon: "road.lanes",
+                    title: "Since Clear",
+                    value: snap.distanceSinceCodesClearedKm.map {
+                        String(format: "%.0f %@", units.convertDistance(km: $0), units.distanceUnit)
+                    } ?? "--",
+                    subtitle: (snap.distanceWithMILOnKm ?? 0) > 0
+                        ? String(format: "MIL: %.0f %@", units.convertDistance(km: snap.distanceWithMILOnKm ?? 0), units.distanceUnit)
+                        : "Clean History",
+                    tint: (snap.distanceWithMILOnKm ?? 0) > 0 ? .orange : .mint
                 )
             }
         }
@@ -572,6 +645,27 @@ struct DashboardView: View {
         if v > 10 { return "Running Lean" }
         if v < -10 { return "Running Rich" }
         return "Slight Trim"
+    }
+
+    private func o2StatusText(_ volts: Double?) -> String {
+        guard let v = volts else { return "Waiting…" }
+        if v < 0.20 { return "Lean Swing" }
+        if v > 0.75 { return "Rich Swing" }
+        return "Active Switching"
+    }
+
+    private func o2Color(_ volts: Double?) -> Color {
+        guard let v = volts else { return .secondary }
+        if v < 0.05 || v > 1.05 { return .red }
+        return .mint
+    }
+
+    private func vacuumStatusText(vacuum: Double?, rpm: Double) -> String {
+        guard let v = vacuum else { return "Waiting…" }
+        if rpm < 1100 && rpm > 400 {
+            return v >= 50 ? "Healthy Idle Vac" : "Check Vac Leak"
+        }
+        return v < 15 ? "Full Load" : "Normal Draw"
     }
 
     private func formatDuration(_ seconds: Int) -> String {

@@ -99,4 +99,20 @@ final class ELM327ParserTests: XCTestCase {
         XCTAssertEqual(rich.cleanliness, .highRisk)
         XCTAssertGreaterThanOrEqual(rich.smokeRiskScore, 65)
     }
+
+    func testMOTReadinessFuelLoopAndO2Decoding() throws {
+        // 41 01 00 07 65 00 -> MIL off, 0 DTCs, Misfire/Fuel/Comp + Catalyst/EVAP/O2/O2Heater ready
+        let monitor = try XCTUnwrap(ELM327Parser.decodeMonitorStatus(from: "41 01 00 07 65 00\r>"))
+        XCTAssertFalse(monitor.milOn)
+        XCTAssertEqual(monitor.dtcCount, 0)
+        XCTAssertTrue(monitor.readinessMonitors.contains { $0.name == "Catalyst" && $0.isReady })
+        XCTAssertTrue(monitor.readinessMonitors.contains { $0.name == "O2 Sensor" && $0.isReady })
+
+        // 41 03 02 00 -> Closed Loop (O2)
+        XCTAssertEqual(ELM327Parser.decodeFuelSystemStatus(from: "41 03 02 00\r>"), "Closed Loop (O2)")
+
+        // 41 14 5A FF -> 90 / 200 = 0.45 V O2 Lambda
+        let o2Bytes = try XCTUnwrap(ELM327Parser.extractMode01DataBytes(from: "41 14 5A FF\r>", pid: .o2SensorB1S1))
+        XCTAssertEqual(try XCTUnwrap(ELM327Parser.decodeMode01Value(pid: .o2SensorB1S1, bytes: o2Bytes)), 0.45, accuracy: 0.001)
+    }
 }

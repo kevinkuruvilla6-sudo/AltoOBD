@@ -80,7 +80,7 @@ enum ELM327Parser {
             return a - 40.0
         case .shortTermFuelTrimB1, .longTermFuelTrimB1:
             return ((a - 128.0) * 100.0) / 128.0
-        case .intakeManifoldPressure:
+        case .intakeManifoldPressure, .barometricPressure:
             return a // kPa
         case .engineRPM:
             return ((a * 256.0) + b) / 4.0
@@ -90,6 +90,8 @@ enum ELM327Parser {
             return (a / 2.0) - 64.0
         case .mafAirFlowRate:
             return ((a * 256.0) + b) / 100.0 // g/s
+        case .o2SensorB1S1:
+            return a / 200.0 // Volts (0.000 - 1.275 V)
         case .runTimeSinceStart, .distanceWithMILOn, .distanceSinceCodesCleared:
             return (a * 256.0) + b
         case .controlModuleVoltage:
@@ -99,15 +101,70 @@ enum ELM327Parser {
         }
     }
 
-    /// Parses Mode 01 PID 01 (Monitor Status) -> (milOn: Bool, dtcCount: Int)
-    static func decodeMonitorStatus(from raw: String) -> (milOn: Bool, dtcCount: Int)? {
-        guard let bytes = extractMode01DataBytes(from: raw, pid: .monitorStatus), !bytes.isEmpty else {
+    struct ReadinessMonitor: Identifiable, Equatable, Codable {
+        var id: String { name }
+        let name: String
+        let isReady: Bool
+    }
+
+    struct MonitorStatusResult {
+        let milOn: Bool
+        let dtcCount: Int
+        let readinessMonitors: [ReadinessMonitor]
+    }
+
+    /// Parses Mode 01 PID 01 (Monitor Status & UK MOT Emissions Readiness Monitors).
+    static func decodeMonitorStatus(from raw: String) -> MonitorStatusResult? {
+        guard let bytes = extractMode01DataBytes(from: raw, pid: .monitorStatus), bytes.count == 4 else {
             return nil
         }
-        let first = bytes[0]
-        let milOn = (first & 0x80) != 0
-        let count = Int(first & 0x7F)
-        return (milOn, count)
+        let a = bytes[0]
+        let b = bytes[1]
+        let c = bytes[2]
+        let d = bytes[3]
+        let milOn = (a & 0x80) != 0
+        let count = Int(a & 0x7F)
+
+        var monitors: [ReadinessMonitor] = []
+        // Byte B: Continuous monitors (bits 0-2 supported, bits 4-6 incomplete when 1)
+        let continuousDefs: [(String, UInt8, UInt8)] = [
+            ("Misfire", 0x01, 0x10),
+            ("Fuel System", 0x02, 0x20),
+            ("Components", 0x04, 0x40)
+        ]
+        for (name, availBit, incompBit) in continuousDefs where (b & availBit) != 0 {
+            monitors.append(ReadinessMonitor(name: name, isReady: (b & incompBit) == 0))
+        }
+
+        // Spark-ignition (petrol) non-continuous monitors (Byte C = available, Byte D = incomplete when 1)
+        let sparkDefs: [(String, UInt8)] = [
+            ("Catalyst", 0x01),
+            ("EVAP System", 0x04),
+            ("O2 Sensor", 0x20),
+            ("O2 Heater", 0x40),
+            ("EGR System", 0x80)
+        ]
+        for (name, bit) in sparkDefs where (c & bit) != 0 {
+            monitors.append(ReadinessMonitor(name: name, isReady: (d & bit) == 0))
+        }
+
+        return MonitorStatusResult(milOn: milOn, dtcCount: count, readinessMonitors: monitors)
+    }
+
+    /// Decodes Mode 01 PID 03 (Fuel System Status for Bank 1).
+    static func decodeFuelSystemStatus(from raw: String) -> String? {
+        guard let bytes = extractMode01DataBytes(from: raw, pid: .fuelSystemStatus), !bytes.isEmpty else {
+            return nil
+        }
+        switch bytes[0] {
+        case 0x00: return "Engine Off"
+        case 0x01: return "Open Loop (Cold)"
+        case 0x02: return "Closed Loop (O2)"
+        case 0x04: return "Open Loop (Load)"
+        case 0x08: return "Open Loop (Fault)"
+        case 0x10: return "Closed Loop (Fault)"
+        default: return "Unknown (\(bytes[0]))"
+        }
     }
 
     /// Parses supported PIDs bitmask from `0100`, `0120`, or `0140`.

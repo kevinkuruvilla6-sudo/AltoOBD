@@ -136,7 +136,15 @@ final class BLEOBDManager: NSObject, ObservableObject {
 
     override init() {
         super.init()
-        centralManager = CBCentralManager(delegate: self, queue: .main)
+        // Restore identifier enables iOS bluetooth-central background execution while phone is locked
+        centralManager = CBCentralManager(
+            delegate: self,
+            queue: .main,
+            options: [
+                CBCentralManagerOptionRestoreIdentifierKey: "com.altoobd.dashboard.central",
+                CBCentralManagerOptionShowPowerAlertKey: true
+            ]
+        )
     }
 
     // MARK: - Scanning & Connection
@@ -358,6 +366,18 @@ final class BLEOBDManager: NSObject, ObservableObject {
 // MARK: - CBCentralManagerDelegate
 
 extension BLEOBDManager: CBCentralManagerDelegate {
+    func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        if let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
+           let restored = peripherals.first {
+            activePeripheral = restored
+            activePeripheral?.delegate = self
+            appendLog("Restored BLE peripheral from background: \(restored.name ?? "OBD")")
+            if restored.state == .connected {
+                restored.discoverServices(nil)
+            }
+        }
+    }
+
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         switch central.state {
         case .poweredOn:

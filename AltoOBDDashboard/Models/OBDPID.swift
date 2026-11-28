@@ -4,6 +4,7 @@ import Foundation
 enum OBDPID: UInt8, CaseIterable, Identifiable {
     case supportedPIDs01to20 = 0x00
     case monitorStatus = 0x01
+    case fuelSystemStatus = 0x03       // Closed loop / Open loop status
     case calculatedEngineLoad = 0x04
     case coolantTemperature = 0x05
     case shortTermFuelTrimB1 = 0x06
@@ -15,11 +16,13 @@ enum OBDPID: UInt8, CaseIterable, Identifiable {
     case intakeAirTemperature = 0x0F   // IAT (°C) - key for Speed-Density mileage
     case mafAirFlowRate = 0x10         // MAF (g/s) - used if ECU supports it
     case throttlePosition = 0x11
+    case o2SensorB1S1 = 0x14          // Upstream O2 Lambda voltage (0.0 - 1.275 V)
     case runTimeSinceStart = 0x1F
     case supportedPIDs21to40 = 0x20
     case distanceWithMILOn = 0x21
     case fuelTankLevel = 0x2F
     case distanceSinceCodesCleared = 0x31
+    case barometricPressure = 0x33     // Ambient barometric pressure (kPa) for vacuum calc
     case supportedPIDs41to60 = 0x40
     case controlModuleVoltage = 0x42
 
@@ -35,7 +38,7 @@ enum OBDPID: UInt8, CaseIterable, Identifiable {
         switch self {
         case .supportedPIDs01to20, .supportedPIDs21to40, .supportedPIDs41to60, .monitorStatus:
             return 4
-        case .engineRPM, .mafAirFlowRate, .runTimeSinceStart, .distanceWithMILOn, .distanceSinceCodesCleared, .controlModuleVoltage:
+        case .fuelSystemStatus, .engineRPM, .mafAirFlowRate, .o2SensorB1S1, .runTimeSinceStart, .distanceWithMILOn, .distanceSinceCodesCleared, .controlModuleVoltage:
             return 2
         default:
             return 1
@@ -45,7 +48,8 @@ enum OBDPID: UInt8, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .supportedPIDs01to20: return "Supported PIDs (01-20)"
-        case .monitorStatus: return "MIL & Monitor Status"
+        case .monitorStatus: return "MIL & MOT Readiness"
+        case .fuelSystemStatus: return "Fuel System Loop"
         case .calculatedEngineLoad: return "Engine Load"
         case .coolantTemperature: return "Coolant Temp"
         case .shortTermFuelTrimB1: return "Short Term Fuel Trim"
@@ -57,11 +61,13 @@ enum OBDPID: UInt8, CaseIterable, Identifiable {
         case .intakeAirTemperature: return "Intake Air Temp (IAT)"
         case .mafAirFlowRate: return "Mass Air Flow (MAF)"
         case .throttlePosition: return "Throttle Position"
+        case .o2SensorB1S1: return "O2 Lambda Sensor (B1S1)"
         case .runTimeSinceStart: return "Engine Run Time"
         case .supportedPIDs21to40: return "Supported PIDs (21-40)"
         case .distanceWithMILOn: return "Distance w/ Check Engine"
         case .fuelTankLevel: return "Fuel Tank Level"
         case .distanceSinceCodesCleared: return "Distance Since Clear"
+        case .barometricPressure: return "Barometric Pressure"
         case .supportedPIDs41to60: return "Supported PIDs (41-60)"
         case .controlModuleVoltage: return "ECU Voltage"
         }
@@ -73,7 +79,7 @@ enum OBDPID: UInt8, CaseIterable, Identifiable {
             return "%"
         case .coolantTemperature, .intakeAirTemperature:
             return "°C"
-        case .intakeManifoldPressure:
+        case .intakeManifoldPressure, .barometricPressure:
             return "kPa"
         case .engineRPM:
             return "RPM"
@@ -87,7 +93,7 @@ enum OBDPID: UInt8, CaseIterable, Identifiable {
             return "s"
         case .distanceWithMILOn, .distanceSinceCodesCleared:
             return "km"
-        case .controlModuleVoltage:
+        case .controlModuleVoltage, .o2SensorB1S1:
             return "V"
         default:
             return ""

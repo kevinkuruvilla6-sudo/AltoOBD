@@ -4,6 +4,7 @@ import Charts
 struct TripsView: View {
     @EnvironmentObject private var coordinator: OBDCoordinator
     @EnvironmentObject private var tripStore: TripStore
+    @State private var selectedTrip: TripRecord?
 
     private var units: UnitSystem { coordinator.profile.unitSystem }
     private var trip: TripRecord { tripStore.currentTrip }
@@ -22,6 +23,16 @@ struct TripsView: View {
             }
             .background(Color(red: 0.04, green: 0.05, blue: 0.07).ignoresSafeArea())
             .navigationTitle("Mileage & Trips")
+            .sheet(item: $selectedTrip) { tripItem in
+                TripDetailSheet(
+                    trip: tripItem,
+                    units: units,
+                    onDelete: {
+                        tripStore.deleteTrip(tripItem)
+                        selectedTrip = nil
+                    }
+                )
+            }
         }
     }
 
@@ -29,7 +40,6 @@ struct TripsView: View {
         let avgEcon = units.convertEconomy(kmPerLiter: trip.averageKmPerLiter)
         let dist = units.convertDistance(km: trip.distanceKm)
         let avgSpeed = units.convertSpeed(kmh: trip.averageSpeedKmh)
-        let maxSpeed = units.convertSpeed(kmh: trip.maxSpeedKmh)
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -38,7 +48,7 @@ struct TripsView: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.cyan)
                         .tracking(0.8)
-                    Text("Started \(trip.startDate.formatted(date: .omitted, time: .shortened))")
+                    Text("Started \(trip.startDate.formatted(date: .omitted, time: .shortened)) • Tracks while locked")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -105,7 +115,7 @@ struct TripsView: View {
                     Image(systemName: "waveform.path.ecg")
                         .font(.title2)
                         .foregroundStyle(.secondary)
-                    Text("Drive above 5 km/h (or start Demo Mode) to plot live mileage.")
+                    Text("Drive above 5 km/h (or start Demo Mode) to plot live mileage. Continues updating while locked.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -161,11 +171,19 @@ struct TripsView: View {
 
     private var savedTripsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("SAVED TRIPS")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
-                .tracking(0.8)
-                .padding(.leading, 4)
+            HStack {
+                Text("SAVED TRIPS")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .tracking(0.8)
+                Spacer()
+                if !tripStore.savedTrips.isEmpty {
+                    Text("Tap a trip for full graphs")
+                        .font(.caption2)
+                        .foregroundStyle(.cyan)
+                }
+            }
+            .padding(.horizontal, 4)
 
             if tripStore.savedTrips.isEmpty {
                 Text("No saved trips yet. Tap \"Save & Reset\" after a drive to build your Alto 800 mileage log.")
@@ -178,30 +196,38 @@ struct TripsView: View {
                 ForEach(tripStore.savedTrips) { item in
                     let econ = units.convertEconomy(kmPerLiter: item.averageKmPerLiter)
                     let dist = units.convertDistance(km: item.distanceKm)
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.startDate.formatted(date: .abbreviated, time: .shortened))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                            Text(String(format: "%.1f %@ • %.2f L • Max %.0f %@",
-                                        dist, units.distanceUnit, item.fuelUsedLiters,
-                                        units.convertSpeed(kmh: item.maxSpeedKmh), units.speedUnit))
-                                .font(.caption)
+                    Button {
+                        selectedTrip = item
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.startDate.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                Text(String(format: "%.1f %@ • %.2f L • %.2f kg CO₂",
+                                            dist, units.distanceUnit, item.fuelUsedLiters, item.totalCO2Kg))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(econ.map { String(format: "%.1f %@", $0, units.economyUnit) } ?? "--")
+                                    .font(.headline.weight(.bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.mint)
+                                Text(String(format: "%@%.2f", item.currencySymbol, item.estimatedFuelCost))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.bold))
                                 .foregroundStyle(.secondary)
+                                .padding(.leading, 4)
                         }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(econ.map { String(format: "%.1f %@", $0, units.economyUnit) } ?? "--")
-                                .font(.headline.weight(.bold))
-                                .monospacedDigit()
-                                .foregroundStyle(.mint)
-                            Text(String(format: "%@%.2f", item.currencySymbol, item.estimatedFuelCost))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        .padding(14)
+                        .background(cardBackground)
                     }
-                    .padding(14)
-                    .background(cardBackground)
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -218,6 +244,230 @@ struct TripsView: View {
                 .foregroundStyle(.white)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .fill(Color(red: 0.09, green: 0.11, blue: 0.15))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(Color.white.opacity(0.07), lineWidth: 1)
+            )
+    }
+}
+
+/// Popup sheet displaying full trip breakdown, Economy graph, and Speed/RPM profile when a saved trip is tapped.
+private struct TripDetailSheet: View {
+    let trip: TripRecord
+    let units: UnitSystem
+    let onDelete: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var showDeleteConfirm = false
+
+    private var economySamples: [(Date, Double)] {
+        trip.samples.compactMap { sample in
+            guard let val = units.convertEconomy(kmPerLiter: sample.kmPerLiter) else { return nil }
+            return (sample.timestamp, val)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    headerCard
+                    economyGraphCard
+                    speedRPMGraphCard
+                    fullStatsGrid
+                }
+                .padding(16)
+            }
+            .background(Color(red: 0.04, green: 0.05, blue: 0.07).ignoresSafeArea())
+            .navigationTitle("Trip Summary")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
+                }
+                ToolbarItem(placement: .destructiveAction) {
+                    Button(role: .destructive) {
+                        showDeleteConfirm = true
+                    } label: {
+                        Image(systemName: "trash")
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+            .alert("Delete Saved Trip?", isPresented: $showDeleteConfirm) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete", role: .destructive, action: onDelete)
+            } message: {
+                Text("This saved trip and its recorded graphs will be permanently removed.")
+            }
+        }
+    }
+
+    private var headerCard: some View {
+        let avgEcon = units.convertEconomy(kmPerLiter: trip.averageKmPerLiter)
+        let dist = units.convertDistance(km: trip.distanceKm)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("\(trip.startDate.formatted(date: .abbreviated, time: .shortened)) – \(trip.endDate.formatted(date: .omitted, time: .shortened))")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            HStack(alignment: .firstTextBaseline) {
+                Text(avgEcon.map { String(format: "%.1f", $0) } ?? "--.-")
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                Text(units.economyUnit)
+                    .font(.headline)
+                    .foregroundStyle(.mint)
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(String(format: "%.2f %@", dist, units.distanceUnit))
+                        .font(.title3.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.cyan)
+                    Text(String(format: "%@%.2f • %.2f L", trip.currencySymbol, trip.estimatedFuelCost, trip.fuelUsedLiters))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(16)
+        .background(cardBackground)
+    }
+
+    private var economyGraphCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("MILEAGE GRAPH", systemImage: "fuelpump.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.mint)
+                Spacer()
+                Text(units.economyUnit)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            if economySamples.count < 2 {
+                Text("Not enough moving samples recorded for this trip to draw a mileage graph.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 18)
+            } else {
+                Chart(Array(economySamples.enumerated()), id: \.offset) { _, pt in
+                    AreaMark(
+                        x: .value("Time", pt.0),
+                        y: .value(units.economyUnit, pt.1)
+                    )
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color.mint.opacity(0.35), Color.mint.opacity(0.03)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    LineMark(
+                        x: .value("Time", pt.0),
+                        y: .value(units.economyUnit, pt.1)
+                    )
+                    .foregroundStyle(.mint)
+                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                }
+                .frame(height: 165)
+            }
+        }
+        .padding(16)
+        .background(cardBackground)
+    }
+
+    private var speedRPMGraphCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("SPEED & ENGINE RPM PROFILE", systemImage: "speedometer")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.cyan)
+                Spacer()
+                Text("\(units.speedUnit) • RPM/100")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            if trip.samples.count < 2 {
+                Text("Not enough samples recorded for speed/RPM graph.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 14)
+            } else {
+                Chart(trip.samples) { sample in
+                    LineMark(
+                        x: .value("Time", sample.timestamp),
+                        y: .value("Value", units.convertSpeed(kmh: sample.speedKmh))
+                    )
+                    .foregroundStyle(by: .value("Metric", "Speed (\(units.speedUnit))"))
+                    .lineStyle(StrokeStyle(lineWidth: 2.2))
+
+                    LineMark(
+                        x: .value("Time", sample.timestamp),
+                        y: .value("Value", sample.rpm / 100.0)
+                    )
+                    .foregroundStyle(by: .value("Metric", "RPM ÷ 100"))
+                    .lineStyle(StrokeStyle(lineWidth: 1.8, dash: [4, 3]))
+                }
+                .chartForegroundStyleScale([
+                    "Speed (\(units.speedUnit))": Color.cyan,
+                    "RPM ÷ 100": Color.orange
+                ])
+                .frame(height: 165)
+            }
+        }
+        .padding(16)
+        .background(cardBackground)
+    }
+
+    private var fullStatsGrid: some View {
+        let cols = [GridItem(.flexible()), GridItem(.flexible())]
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("COMPLETE TRIP DETAILS")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+                .tracking(0.8)
+
+            LazyVGrid(columns: cols, spacing: 12) {
+                detailTile("Duration", formatSeconds(trip.totalDurationSeconds))
+                detailTile("Moving / Idle", String(format: "%.0f%% / %.0f%%", 100 - trip.idlePercentage, trip.idlePercentage))
+                detailTile("Avg Speed", String(format: "%.1f %@", units.convertSpeed(kmh: trip.averageSpeedKmh), units.speedUnit))
+                detailTile("Max Speed", String(format: "%.0f %@", units.convertSpeed(kmh: trip.maxSpeedKmh), units.speedUnit))
+                detailTile("Peak RPM", String(format: "%.0f RPM", trip.maxRPM))
+                detailTile("Peak Coolant", trip.maxCoolantCelsius.map {
+                    String(format: "%.0f%@", units.convertTemperature(celsius: $0), units.temperatureUnit)
+                } ?? "--")
+                detailTile("Total CO₂", String(format: "%.2f kg", trip.totalCO2Kg))
+                detailTile("Avg CO₂", trip.averageCO2GramsPerKm.map { String(format: "%.0f g/km", $0) } ?? "--")
+            }
+        }
+        .padding(16)
+        .background(cardBackground)
+    }
+
+    private func detailTile(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.subheadline.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func formatSeconds(_ secs: Double) -> String {
