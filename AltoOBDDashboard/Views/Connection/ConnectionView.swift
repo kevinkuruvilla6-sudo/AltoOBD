@@ -370,13 +370,13 @@ struct GearCalibrationView: View {
 
             // Reset Presets
             Section("Quick Presets") {
-                Button("Reset to Alto 800 Defaults (148 / 92 / 57 / 39 / 32)") {
-                    coordinator.profile.gearRatiosRPMPerKmh = VehicleProfile.alto800CruzUK.gearRatiosRPMPerKmh
-                    statusMessage = "Reset gear ratios to Alto 800 defaults."
-                }
-                Button("Use Taller UK Alto 1.0 Ratios (135 / 81 / 51 / 36 / 29)") {
+                Button("Reset to UK Alto 996cc K10B (138.6 / 74.4 / 50.0 / 35.7 / 29.6)") {
                     coordinator.profile.gearRatiosRPMPerKmh = VehicleProfile.alto1000UK.gearRatiosRPMPerKmh
-                    statusMessage = "Applied taller UK Alto 1.0 gear ratios (keeping your 0.796L displacement)."
+                    statusMessage = "Applied UK Suzuki Alto 996cc K10B factory gear ratios."
+                }
+                Button("Use Alto 800 796cc F8D Ratios (148 / 92 / 57 / 39 / 32)") {
+                    coordinator.profile.gearRatiosRPMPerKmh = VehicleProfile.alto800CruzUK.gearRatiosRPMPerKmh
+                    statusMessage = "Applied Alto 800 796cc F8D gear ratios."
                 }
             }
         }

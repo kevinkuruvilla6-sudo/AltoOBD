@@ -138,7 +138,7 @@ struct VehicleProfile: Codable, Equatable {
         unitSystem: UnitSystem,
         keepScreenAwake: Bool,
         appearanceMode: AppearanceMode = .system,
-        gearRatiosRPMPerKmh: [Double] = [148.0, 92.0, 57.0, 39.0, 32.0]
+        gearRatiosRPMPerKmh: [Double] = [138.6, 74.4, 50.0, 35.7, 29.6]
     ) {
         self.name = name
         self.displacementLiters = displacementLiters
@@ -171,11 +171,27 @@ struct VehicleProfile: Codable, Equatable {
         keepScreenAwake = try c.decode(Bool.self, forKey: .keepScreenAwake)
         appearanceMode = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearanceMode) ?? .system
         gearRatiosRPMPerKmh = try c.decodeIfPresent([Double].self, forKey: .gearRatiosRPMPerKmh)
-            ?? [148.0, 92.0, 57.0, 39.0, 32.0]
+            ?? [138.6, 74.4, 50.0, 35.7, 29.6]
     }
 
+    /// UK Suzuki Alto 1.0 K10B (996 cc 3-cyl DOHC, 5-speed manual, 155/65 R14 tyres, 4.105 final drive)
+    static let alto1000UK = VehicleProfile(
+        name: "Suzuki Alto 1.0 K10B (UK)",
+        displacementLiters: 0.996,
+        volumetricEfficiency: 0.85,
+        fuelTankLiters: 35.0,
+        redlineRPM: 6200,
+        maxGaugeRPM: 7000,
+        coolantWarningCelsius: 102.0,
+        fuelPricePerLiter: 1.45,
+        currencySymbol: "£",
+        unitSystem: .ukImperial,
+        keepScreenAwake: true,
+        gearRatiosRPMPerKmh: [138.6, 74.4, 50.0, 35.7, 29.6]
+    )
+
     static let alto800CruzUK = VehicleProfile(
-        name: "Suzuki Alto 800 Cruz (UK)",
+        name: "Suzuki Alto 800 F8D (796cc)",
         displacementLiters: 0.796,
         volumetricEfficiency: 0.82,
         fuelTankLiters: 35.0,
@@ -189,20 +205,5 @@ struct VehicleProfile: Codable, Equatable {
         gearRatiosRPMPerKmh: [148.0, 92.0, 57.0, 39.0, 32.0]
     )
 
-    static let alto1000UK = VehicleProfile(
-        name: "Suzuki Alto 1.0 K10B (UK)",
-        displacementLiters: 0.998,
-        volumetricEfficiency: 0.85,
-        fuelTankLiters: 35.0,
-        redlineRPM: 6200,
-        maxGaugeRPM: 7000,
-        coolantWarningCelsius: 102.0,
-        fuelPricePerLiter: 1.45,
-        currencySymbol: "£",
-        unitSystem: .ukImperial,
-        keepScreenAwake: true,
-        gearRatiosRPMPerKmh: [135.0, 81.0, 51.0, 36.0, 29.0]
-    )
-
-    static let presets: [VehicleProfile] = [.alto800CruzUK, .alto1000UK]
+    static let presets: [VehicleProfile] = [.alto1000UK, .alto800CruzUK]
 }

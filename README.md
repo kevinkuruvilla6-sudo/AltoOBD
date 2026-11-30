@@ -31,17 +31,17 @@ A native iOS SwiftUI OBD-II cockpit dashboard built for the **Suzuki Alto 800 Cr
 
 ---
 
-## Calculated 5-Speed Gear Logic (UK `mph` Reference)
+## Calculated 5-Speed Gear Logic (UK 996cc K10B `mph` Reference)
 
-Under the international OBD-II standard (`PID 01 0D`), all ECUs transmit raw speed in **`km/h`** (even on UK `mph` cars). The app computes `RPM ÷ ECU km/h` internally with a `±22%` tolerance and displays your speed in UK `mph`:
+Under the international OBD-II standard (`PID 01 0D`), all ECUs transmit raw speed in **`km/h`** (even on UK `mph` cars). The app defaults to the factory UK **Suzuki Alto 1.0 K10B (996 cc, 155/65 R14, 4.105 final drive)** ratios and includes an in-app **Calibrate 5-Speed Gears** tool (plus a `796 cc F8D` preset):
 
 | Gear | Target (`RPM / km/h`) | Equivalent (`RPM / mph`) | Example UK Speed & RPM |
 | :---: | :---: | :---: | :--- |
-| **1st** | `148` | `~238` | `10 mph` → `~2,380 RPM` |
-| **2nd** | `92` | `~148` | `20 mph` → `~2,960 RPM` |
-| **3rd** | `57` | `~92` | `30 mph` → `~2,750 RPM` |
-| **4th** | `39` | `~63` | `40 mph` → `~2,510 RPM` |
-| **5th** | `32` | `~51` | `50 mph` → `~2,570 RPM` / `60 mph` → `~3,090 RPM` |
+| **1st** | `138.6` | `~223` | `10 mph` → `~2,230 RPM` |
+| **2nd** | `74.4` | `~120` | `20 mph` → `~2,400 RPM` |
+| **3rd** | `50.0` | `~80.5` | `30 mph` → `~2,415 RPM` |
+| **4th** | `35.7` | `~57.5` | `40 mph` → `~2,300 RPM` |
+| **5th** | `29.6` | `~47.6` | `50 mph` → `~2,380 RPM` / `70 mph` → `~3,330 RPM` |
 
 *(Stopped `< 4 km/h` or `< 950 RPM` / clutch pressed reports **Neutral**.)*
 

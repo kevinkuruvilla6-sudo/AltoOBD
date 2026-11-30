@@ -117,20 +117,20 @@ final class ELM327ParserTests: XCTestCase {
     }
 
     func testAlto800CalculatedGearDetection() throws {
-        let profile = VehicleProfile.alto800CruzUK
+        let profile = VehicleProfile.alto1000UK
         // Stopped / idle -> Neutral (nil)
-        XCTAssertNil(ELM327Parser.estimateGear(rpm: 850, speedKmh: 0, profile: profile))
+        XCTAssertNil(ELM327Parser.estimateGear(rpm: 820, speedKmh: 0, profile: profile))
         // Coasting with clutch in -> Neutral (nil)
-        XCTAssertNil(ELM327Parser.estimateGear(rpm: 850, speedKmh: 50, profile: profile))
-        // 1st through 5th gears
-        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 1500, speedKmh: 10, profile: profile), 1)
-        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 1850, speedKmh: 20, profile: profile), 2)
-        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 2280, speedKmh: 40, profile: profile), 3)
-        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 2340, speedKmh: 60, profile: profile), 4)
-        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 2560, speedKmh: 80, profile: profile), 5)
+        XCTAssertNil(ELM327Parser.estimateGear(rpm: 820, speedKmh: 50, profile: profile))
+        // 1st through 5th gears for UK 996cc K10B Suzuki Alto
+        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 1400, speedKmh: 10, profile: profile), 1)
+        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 1500, speedKmh: 20, profile: profile), 2)
+        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 2415, speedKmh: 48.3, profile: profile), 3) // 30 mph in 3rd
+        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 2300, speedKmh: 64.4, profile: profile), 4) // 40 mph in 4th
+        XCTAssertEqual(ELM327Parser.estimateGear(rpm: 2380, speedKmh: 80.5, profile: profile), 5) // 50 mph in 5th
 
-        // Manual mph calibration helper: 40 mph (~64.37 km/h) at 2200 RPM -> ~34.18 RPM per km/h
-        let ratio = try XCTUnwrap(ELM327Parser.calculateGearRatio(rpm: 2200, displayedSpeed: 40, unitSystem: .ukImperial))
-        XCTAssertEqual(ratio, 34.18, accuracy: 0.1)
+        // Manual mph calibration helper: 40 mph (~64.37 km/h) at 2300 RPM -> ~35.73 RPM per km/h
+        let ratio = try XCTUnwrap(ELM327Parser.calculateGearRatio(rpm: 2300, displayedSpeed: 40, unitSystem: .ukImperial))
+        XCTAssertEqual(ratio, 35.73, accuracy: 0.1)
     }
 }

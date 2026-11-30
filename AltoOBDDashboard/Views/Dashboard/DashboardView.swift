@@ -84,8 +84,8 @@ struct DashboardView: View {
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(theme.primaryText)
                         Text(coordinator.bleManager.detectedProtocolName == "Auto" && coordinator.isDemoMode
-                             ? "796cc F8D • MAP Speed-Density"
-                             : "\(String(format: "%.3fL", coordinator.profile.displacementLiters)) • \(coordinator.bleManager.detectedProtocolName)")
+                             ? "996cc K10B • MAP Speed-Density"
+                             : "\(Int((coordinator.profile.displacementLiters * 1000).rounded()))cc • \(coordinator.bleManager.detectedProtocolName)")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }

@@ -28,7 +28,8 @@ final class OBDCoordinator: ObservableObject {
     let bleManager = BLEOBDManager()
     let tripStore = TripStore()
 
-    private let profileKey = "AltoOBD.VehicleProfile.v1"
+    private let profileKey = "AltoOBD.VehicleProfile.v2"
+    private let legacyProfileKey = "AltoOBD.VehicleProfile.v1"
     private var pollingTask: Task<Void, Never>?
     private var cancellables = Set<AnyCancellable>()
     private var smoothedKmPerLiter: Double?
@@ -42,7 +43,17 @@ final class OBDCoordinator: ObservableObject {
            let saved = try? JSONDecoder().decode(VehicleProfile.self, from: data) {
             self.profile = saved
         } else {
-            self.profile = .alto800CruzUK
+            // Auto-migrate existing v1 preferences (theme, units, petrol price) onto the verified 996cc K10B UK profile
+            var upgraded = VehicleProfile.alto1000UK
+            if let oldData = UserDefaults.standard.data(forKey: legacyProfileKey),
+               let old = try? JSONDecoder().decode(VehicleProfile.self, from: oldData) {
+                upgraded.unitSystem = old.unitSystem
+                upgraded.appearanceMode = old.appearanceMode
+                upgraded.fuelPricePerLiter = old.fuelPricePerLiter
+                upgraded.keepScreenAwake = old.keepScreenAwake
+                upgraded.coolantWarningCelsius = old.coolantWarningCelsius
+            }
+            self.profile = upgraded
         }
 
         UIApplication.shared.isIdleTimerDisabled = profile.keepScreenAwake
@@ -78,7 +89,7 @@ final class OBDCoordinator: ObservableObject {
     }
 
     var connectionBadgeText: String {
-        if isDemoMode { return "Alto 800 Demo" }
+        if isDemoMode { return "Alto 1.0 Demo" }
         return bleManager.state.label
     }
 
@@ -163,20 +174,20 @@ final class OBDCoordinator: ObservableObject {
             throttle = 11.0
         }
 
-        // Simulate realistic 5-speed Suzuki Alto 800 gearbox ratios (148, 92, 57, 39, 32 RPM per km/h)
+        // Simulate realistic 5-speed UK Suzuki Alto 1.0 K10B gearbox ratios (138.6, 74.4, 50.0, 35.7, 29.6 RPM per km/h)
         let rpm: Double
         if targetSpeedKmh < 4 {
-            rpm = 850 + sin(t * 4.0) * 18
+            rpm = 820 + sin(t * 4.0) * 18
         } else if targetSpeedKmh < 18 {
-            rpm = max(1100, targetSpeedKmh * 148.0) // 1st gear
+            rpm = max(1100, targetSpeedKmh * 138.6) // 1st gear
         } else if targetSpeedKmh < 34 {
-            rpm = targetSpeedKmh * 92.0             // 2nd gear
+            rpm = targetSpeedKmh * 74.4             // 2nd gear
         } else if targetSpeedKmh < 52 {
-            rpm = targetSpeedKmh * 57.0             // 3rd gear
+            rpm = targetSpeedKmh * 50.0             // 3rd gear
         } else if targetSpeedKmh < 68 {
-            rpm = targetSpeedKmh * 39.0             // 4th gear
+            rpm = targetSpeedKmh * 35.7             // 4th gear
         } else {
-            rpm = targetSpeedKmh * 32.0             // 5th gear
+            rpm = targetSpeedKmh * 29.6             // 5th gear
         }
 
         // Simulate MAP (kPa) proportional to throttle/load (typical 28 kPa idle, 55-85 kPa cruise/accel)
