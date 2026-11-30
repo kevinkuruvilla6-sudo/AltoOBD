@@ -48,6 +48,7 @@ struct ConnectionView: View {
                             coordinator.bleManager.reconnectLastDevice()
                         } label: {
                             Label("Reconnect Last Adapter", systemImage: "arrow.clockwise")
+                                .frame(maxWidth: .infinity, alignment: .center)
                         }
                     }
 
@@ -185,10 +186,9 @@ struct ConnectionView: View {
                         GearCalibrationView()
                     } label: {
                         HStack {
-                            Label("Calibrate 5-Speed Gears", systemImage: "gearshape.2.fill")
+                            Text("Calibrate 5-Speed Gears")
                             Spacer()
                             Text("Tune G1–G5")
-                                .font(.caption)
                                 .foregroundStyle(theme.cyan)
                         }
                     }
