@@ -1,39 +1,40 @@
 # Alto OBD Dashboard (iOS / SwiftUI)
 
-A native iOS SwiftUI OBD-II cockpit dashboard built for the **Suzuki Alto 800 Cruz (UK)** — and compatible with the UK **1.0L K10B Alto** or any EOBD petrol vehicle.
+A native iOS SwiftUI OBD-II cockpit dashboard tailored for the **UK Suzuki Alto 1.0 K10B (996 cc)** — with built-in support for the **Suzuki Alto 800 F8D (796 cc)** and any standard EOBD petrol vehicle.
 
 ---
 
 ## Features
 
 ### 1. Live Cockpit Dashboard
-- **Custom Vector Gauges:** Speedometer (`mph` or `km/h`) and Tachometer with Suzuki Alto 800 `6,000 RPM` redline and smart gear-shift hints (`GEAR 4`, `SHIFT → 5`, etc.).
-- **Calculated 5-Speed Manual Gear Indicator (`Neutral`, `Gear 1`–`Gear 5`):** Automatically detects the engaged gear from raw ECU `RPM ÷ Speed (km/h)` (works identically in UK `mph` and Metric `km/h` display modes) with Neutral / clutch-in detection.
-- **Accurate Mileage Without a MAF Sensor:** Small 3-cylinder Suzuki ECUs (such as the 796cc F8D) typically expose **MAP (`010B`) + IAT (`010F`) + RPM (`010C`)** rather than a Mass Air Flow sensor. The app automatically uses MAF if supported and seamlessly falls back to a **Speed-Density fuel calculation** with Short/Long Term Fuel Trim correction and a pump-calibration slider.
+- **Custom Vector Gauges:** Speedometer (`mph` or `km/h`) and Tachometer with `6,200 RPM` K10B redline and smart gear-shift hints (`GEAR 4`, `SHIFT → 5`, etc.).
+- **Calculated 5-Speed Manual Gear Indicator (`Neutral`, `Gear 1`–`Gear 5`):** Automatically detects the engaged gear from raw ECU `RPM ÷ Speed (km/h)` with a 2-reading anti-flicker filter, Neutral / clutch-in detection, and an in-app **Calibrate 5-Speed Gears** tool (works identically in UK `mph` and Metric `km/h`).
+- **Accurate Mileage Without a MAF Sensor:** Small 3-cylinder Suzuki ECUs typically expose **MAP (`010B`) + IAT (`010F`) + RPM (`010C`)** rather than a Mass Air Flow sensor. The app automatically uses MAF if present and falls back to **Speed-Density fuel math** (`0.996 L` K10B default, `85%` MPG Calibration, plus live Short/Long Term Fuel Trim correction).
 - **Exhaust & Emissions ($\text{CO}_2$ + Smoke / Rich-Burn Risk):**
   - Calculates live **`g CO₂/km`**, **`g/min`**, **Trip `kg CO₂`**, and **Lifetime `kg CO₂`** from petrol burn (`2.31 kg CO₂` per litre).
-  - Estimates a **0–100% Smoke / Combustion Cleanliness Risk** (`Clean Burn`, `Cold Warmup`, `Elevated Output`, `Rich / High Risk`) using coolant warmup (`< 65°C` cold catalyst), rich/lean fuel trims (`STFT + LTFT`), heavy engine load enrichment, and Check Engine status. *(Note: Petrol OBD-II ECUs do not have a physical tailpipe soot sensor, so smoke risk is an ECU-derived estimate.)*
+  - Estimates a **0–100% Smoke / Combustion Cleanliness Risk** (`Clean Burn`, `Cold Warmup`, `Elevated Output`, `Rich / High Risk`) using coolant warmup (`< 65°C` cold catalyst), rich/lean fuel trims (`STFT + LTFT`), heavy engine load enrichment, and Check Engine status. *(Note: Petrol OBD-II ECUs have no physical tailpipe soot sensor, so smoke risk is an ECU-derived estimate.)*
 - **Live Engine & Electrical Health Grid:** Coolant Temperature (with overheat alert), Battery / Alternator Voltage (`0142` with `ATRV` fallback), Engine Load, Throttle Position, Manifold Pressure (`MAP`), Intake Air Temp (`IAT`), Short/Long Term Fuel Trims, Ignition Timing, **O2 Lambda Sensor (`B1S1`)**, **Fuel System Loop (`Closed` / `Open`)**, **Intake Vacuum (`Baro - MAP`)**, and **Current Gear**.
 
-### 2. Background Tracking, Mileage Trending & Saved Trip Graphs
-- **Tracks While iPhone Is Locked:** Configured with iOS `UIBackgroundModes` (`bluetooth-central`) and `CoreBluetooth` state restoration so live distance, fuel burned, $\text{CO}_2$, and the **Live Economy Trend** graph keep updating even when your iPhone is locked in your pocket. Active trips auto-checkpoint every 10 seconds.
-- **Toggleable Gear Overlay on Live Economy Trend (`Gear: ON / OFF`):** Color-codes live MPG points by gear (`G1`–`G5`) so you can see how gear choice affects fuel economy in real time.
+### 2. Background Tracking, Average Mileage Trend & Saved Trip Graphs
+- **Tracks While iPhone Is Locked:** Uses iOS `UIBackgroundModes` (`bluetooth-central`) and `CoreBluetooth` state restoration so live distance, fuel burned, $\text{CO}_2$, and the mileage trend continue updating even when your iPhone is locked in your pocket. Active trips auto-checkpoint every 10 seconds.
+- **Smooth Average Mileage Trend (`Avg` / `Live` Toggle + Gear Dots):** Plots your cumulative running **Average MPG** by default (avoiding `200 MPG` coasting spikes), with an **`Avg / Live`** toggle and toggleable color-coded **Gear dots (`G1`–`G5`)** showing how gear choice lifts your average economy.
 - **Mileage by Gear (1–5) Bar Chart:** Compares average MPG / km/L across gears 1 through 5.
-- **Tappable Saved Trips Popup:** Tap **Save & Reset** to store a trip, then tap any saved trip row to open a full **Trip Summary** popup with interactive **Mileage**, **Mileage by Gear**, and **Speed & RPM** graphs plus complete trip statistics.
+- **Tappable Saved Trips Popup:** Tap **Save & Reset** to store a trip, then tap any saved trip row to open a full **Trip Summary** popup with interactive **Average Mileage**, **Mileage by Gear**, and **Speed & RPM** graphs plus complete trip statistics.
 
 ### 3. Diagnostics & UK MOT Readiness
 - **UK MOT / Emissions Readiness Monitors (`0101`):** Displays live readiness status (`OK` / `Wait`) for Misfire, Fuel System, Components, Catalyst, EVAP System, O2 Sensor, and O2 Heater.
 - **Fault Code Scanner & Clearer:** Reads Stored (`Mode 03`) and Pending (`Mode 07`) DTCs with a built-in offline Suzuki / EOBD fault description database, plus Mode `04` code clearing with safety confirmation.
-- **Supported PIDs & ELM327 Terminal:** Auto-detects supported ECU sensors and includes a raw AT command console (`ATI`, `ATRV`, `ATDP`, `010C`, etc.).
+- **Supported PIDs & ELM327 Terminal:** Auto-detects supported ECU sensors and includes a raw AT command console (`ATI`, `ATRV`, `ATDP`, `010C`, `0902`, etc.).
 
-### 4. Built-In Suzuki Alto 800 Demo Mode
-- Preview every gauge, live gear shift, $\text{CO}_2$/smoke meter, mileage-by-gear chart, and simulated fault alert indoors without being plugged into the car (**Connect → Suzuki Alto 800 Demo Mode**).
+### 4. Built-In Demo Mode & Adaptive Theme
+- **Demo Mode:** Preview every gauge, live gear shift, $\text{CO}_2$/smoke meter, average mileage curve, and simulated fault alert indoors (**Connect → Suzuki Alto Demo Mode**).
+- **Light, Dark & Auto (iPhone) Appearance:** Choose under **Connect → Cockpit, Theme & Safety → Appearance**. **Light Mode** uses crisp silver-mist/white cards and high-contrast teal/emerald accents for bright daylight driving; **Dark Mode** keeps the deep obsidian night-cockpit layout; **Auto (iPhone)** follows iOS automatically.
 
 ---
 
-## Calculated 5-Speed Gear Logic (UK 996cc K10B `mph` Reference)
+## Calculated 5-Speed Gear Logic (UK 996 cc K10B `mph` Reference)
 
-Under the international OBD-II standard (`PID 01 0D`), all ECUs transmit raw speed in **`km/h`** (even on UK `mph` cars). The app defaults to the factory UK **Suzuki Alto 1.0 K10B (996 cc, 155/65 R14, 4.105 final drive)** ratios and includes an in-app **Calibrate 5-Speed Gears** tool (plus a `796 cc F8D` preset):
+Under the international OBD-II standard (`PID 01 0D`), all ECUs transmit raw speed in **`km/h`** (even on UK `mph` cars). The app defaults to the factory UK **Suzuki Alto 1.0 K10B (996 cc, 155/65 R14 tyres, 4.105 final drive)** ratios and includes an in-app **Connect → Calibrate 5-Speed Gears** tool (enter steady `mph` + `RPM`, or 1-tap **Capture** live) plus a `796 cc F8D` preset:
 
 | Gear | Target (`RPM / km/h`) | Equivalent (`RPM / mph`) | Example UK Speed & RPM |
 | :---: | :---: | :---: | :--- |
@@ -49,10 +50,10 @@ Under the international OBD-II standard (`PID 01 0D`), all ECUs transmit raw spe
 
 ## Bluetooth OBD-II Adapter & Splitter Compatibility
 
-- **iOS BLE Requirement:** Apple `CoreBluetooth` requires a **Bluetooth Low Energy (BLE 4.0 / 5.0)** ELM327 adapter (e.g., *Veepeak OBDCheck BLE*, *Vgate iCar Pro BLE 4.0*, *OBDLink CX*, *LELink*, or BLE ELM327 v1.5/v2.1 clones). Older **Bluetooth Classic 2.0/3.0** blue mini dongles are blocked by iOS.
-- **Do NOT pair in iPhone Settings → Bluetooth:** Turn ignition ON, open **Alto OBD → Connect**, and tap **Scan BLE** directly inside the app.
-- **Broad ELM327 BLE Support:** Supports `FFF0`, `FFE0` (HM-10/CC2541/JDY-23), `18F0`, `AE30`/`AF30`, LELink, Nordic UART, ISSC Transparent UART, unnamed BLE devices, a live **ELM327 Connection Log**, and a manual **ECU Protocol Picker** (`ATSP0` Auto, `ATSP6` CAN, `ATSP5` KWP Fast, `ATSP4` KWP 5-Baud, `ATSP3` ISO 9141-2).
-- **Using an OBD-II Splitter:** Always test the BLE adapter solo first. If you share the port with a second OBD RPM display on a passive Y-splitter and readings flicker/freeze, both units are polling the ECU simultaneously (use an active/switched OBD-II splitter to avoid bus collisions). Also note Pin 16 (`+12V`) is typically always live when parked — use an auto-sleep BLE adapter or unplug if parked for several days.
+- **iOS BLE Requirement:** Apple `CoreBluetooth` requires a **Bluetooth Low Energy (BLE 4.0 / 5.0)** ELM327 adapter (e.g., *Veepeak OBDCheck BLE*, *Vgate iCar Pro BLE 4.0*, *OBDLink CX*, *LELink*, or BLE ELM327 v1.5/v2.1 dongles). Older **Bluetooth Classic 2.0/3.0** blue mini dongles are blocked by iOS.
+- **Do NOT pair in iPhone Settings → Bluetooth:** Turn ignition ON, open **Alto OBD → Connect**, and tap **Scan BLE** directly inside the app (or tap **Reconnect Last Adapter** on future drives).
+- **Broad ELM327 BLE Support:** Automatically discovers `FFF0`, `FFE0` (HM-10/CC2541/JDY-23), `18F0`, `AE30`/`AF30`, LELink, Nordic UART, and ISSC Transparent UART services with clone-safe `ATZ` / `ATI` initialization and `ATSP0` auto-protocol detection.
+- **Using an OBD-II Splitter:** Always test the BLE adapter solo first. If sharing the port with another active OBD display on a passive Y-splitter causes flickering/dropouts, use an active or switched OBD-II splitter to prevent bus collisions. Pin 16 (`+12V`) is typically always live when parked — use an auto-sleep BLE adapter or unplug if parked for several days.
 
 ---
 
@@ -81,15 +82,14 @@ Free Apple ID certificates expire after 7 days. To renew automatically over Wi-F
 
 ---
 
-## Calibrating Mileage (MPG) to Your Alto 800
+## Calibrating MPG to Match the Petrol Pump
+The app computes **Average MPG** using **Total Distance Driven ÷ Total Fuel Burned** (integrated every ~0.3s from engine airflow + fuel trims, including idling in traffic). To calibrate it within ~1–3% of the petrol pump:
 1. Fill your petrol tank full and tap **Save & Reset** on the **Mileage** tab.
 2. Drive normally, refill to full, and compare litres pumped against **Fuel Burned** in the app.
-3. In **Connect → Alto 800 Cruz Calibration**, adjust **Volumetric Efficiency** (default `82%`) proportionally:
-   - App reports *less* fuel than the pump → increase VE slightly (e.g. `82% → 86%`).
-   - App reports *more* fuel than the pump → decrease VE slightly (e.g. `82% → 78%`).
+3. In **Connect → Vehicle & Calibration**, adjust **MPG Calibration** (default `85%` for 996 cc K10B):
+   - Pump took *more* litres than the app reported → slide **up** slightly (e.g. `85% → 89%`).
+   - Pump took *fewer* litres than the app reported → slide **down** slightly (e.g. `85% → 81%`).
 
-## Cockpit Settings: Theme & Keep Screen Awake
-- **Appearance (`Auto (iPhone)` / `Light` / `Dark`):** Choose under **Connect → Cockpit, Theme & Safety → Appearance**. **Light Mode** uses crisp silver-mist/white cards and high-contrast teal/emerald accents for bright daylight driving; **Dark Mode** keeps the deep obsidian night-cockpit layout; **Auto (iPhone)** follows your iPhone's system appearance automatically.
-- **Keep Screen Awake While Driving:**
-  - **ON:** Keeps your iPhone screen lit continuously while mounted on the dashboard so it doesn't auto-lock.
-  - **OFF:** Lets your iPhone lock normally to save battery — background Bluetooth tracking continues recording live mileage and economy trends while locked.
+## Cockpit Setting: Keep Screen Awake While Driving
+- **ON:** Prevents your iPhone from auto-locking while mounted on the dashboard.
+- **OFF:** Lets your iPhone lock normally to save battery — background Bluetooth tracking continues recording live mileage and economy trends while locked.
