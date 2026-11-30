@@ -7,6 +7,7 @@ struct TripsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedTrip: TripRecord?
     @State private var showGearOnTrend: Bool = true
+    @State private var plotTripAverage: Bool = true
 
     private var units: UnitSystem { coordinator.profile.unitSystem }
     private var trip: TripRecord { tripStore.currentTrip }
@@ -103,30 +104,48 @@ struct TripsView: View {
     }
 
     private var mileageChartCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("LIVE ECONOMY TREND", systemImage: "chart.xyaxis.line")
+        let chartPoints: [(Date, Double, Int?)] = tripStore.recentEconomyPoints.compactMap { pt in
+            let rawKpl = plotTripAverage ? pt.runningAvgKmPerLiter : pt.kmPerLiter
+            guard let val = units.convertEconomy(kmPerLiter: rawKpl) else { return nil }
+            return (pt.timestamp, val, pt.gear)
+        }
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Label(plotTripAverage ? "AVERAGE MILEAGE TREND" : "INSTANT MILEAGE TREND", systemImage: "chart.xyaxis.line")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(theme.mint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 Spacer()
+                Button {
+                    plotTripAverage.toggle()
+                } label: {
+                    Text(plotTripAverage ? "Avg" : "Live")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(theme.mint.opacity(theme.isDark ? 0.22 : 0.14), in: Capsule())
+                        .foregroundStyle(theme.mint)
+                }
                 Button {
                     showGearOnTrend.toggle()
                 } label: {
-                    Label(showGearOnTrend ? "Gear: ON" : "Gear: OFF", systemImage: "gearshape.fill")
+                    Label(showGearOnTrend ? "Gear" : "Gear", systemImage: "gearshape.fill")
                         .font(.caption2.weight(.bold))
-                        .padding(.horizontal, 9)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(showGearOnTrend ? theme.cyan.opacity(theme.isDark ? 0.22 : 0.14) : theme.subtleSurface, in: Capsule())
                         .foregroundStyle(showGearOnTrend ? theme.cyan : .secondary)
                 }
             }
 
-            if tripStore.recentEconomyPoints.count < 2 {
+            if chartPoints.count < 2 {
                 VStack(spacing: 6) {
                     Image(systemName: "waveform.path.ecg")
                         .font(.title2)
                         .foregroundStyle(.secondary)
-                    Text("Drive above 5 km/h (or start Demo Mode) to plot live mileage. Continues updating while locked.")
+                    Text("Drive a short distance (or start Demo Mode) to plot your smooth average mileage curve. Continues updating while locked.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -134,34 +153,32 @@ struct TripsView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 140)
             } else {
-                Chart(tripStore.recentEconomyPoints) { point in
-                    if let val = units.convertEconomy(kmPerLiter: point.kmPerLiter) {
-                        AreaMark(
-                            x: .value("Time", point.timestamp),
-                            y: .value(units.economyUnit, val)
+                Chart(Array(chartPoints.enumerated()), id: \.offset) { _, point in
+                    AreaMark(
+                        x: .value("Time", point.0),
+                        y: .value(units.economyUnit, point.1)
+                    )
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [theme.mint.opacity(0.30), theme.mint.opacity(0.02)],
+                            startPoint: .top,
+                            endPoint: .bottom
                         )
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [theme.mint.opacity(0.30), theme.mint.opacity(0.02)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        LineMark(
-                            x: .value("Time", point.timestamp),
-                            y: .value(units.economyUnit, val)
-                        )
-                        .foregroundStyle(theme.mint)
-                        .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                    )
+                    LineMark(
+                        x: .value("Time", point.0),
+                        y: .value(units.economyUnit, point.1)
+                    )
+                    .foregroundStyle(theme.mint)
+                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
 
-                        if showGearOnTrend, let g = point.gear {
-                            PointMark(
-                                x: .value("Time", point.timestamp),
-                                y: .value(units.economyUnit, val)
-                            )
-                            .symbolSize(24)
-                            .foregroundStyle(gearColor(g))
-                        }
+                    if showGearOnTrend, let g = point.2 {
+                        PointMark(
+                            x: .value("Time", point.0),
+                            y: .value(units.economyUnit, point.1)
+                        )
+                        .symbolSize(24)
+                        .foregroundStyle(gearColor(g))
                     }
                 }
                 .chartXAxis(.hidden)
@@ -344,13 +361,16 @@ private struct TripDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var showDeleteConfirm = false
+    @State private var showAverageCurve = true
 
     private var theme: AppTheme { AppTheme(scheme: colorScheme) }
 
-    private var economySamples: [(Date, Double)] {
-        trip.samples.compactMap { sample in
-            guard let val = units.convertEconomy(kmPerLiter: sample.kmPerLiter) else { return nil }
-            return (sample.timestamp, val)
+    private var economySamples: [(Date, Double, Int?)] {
+        let hasAvg = trip.samples.contains { $0.runningAvgKmPerLiter != nil }
+        return trip.samples.compactMap { sample in
+            let raw = (showAverageCurve && hasAvg) ? sample.runningAvgKmPerLiter : sample.kmPerLiter
+            guard let val = units.convertEconomy(kmPerLiter: raw) else { return nil }
+            return (sample.timestamp, val, sample.gear)
         }
     }
 
@@ -426,15 +446,27 @@ private struct TripDetailSheet: View {
     }
 
     private var economyGraphCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let hasAvg = trip.samples.contains { $0.runningAvgKmPerLiter != nil }
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("MILEAGE GRAPH", systemImage: "fuelpump.fill")
+                Label(showAverageCurve && hasAvg ? "AVERAGE MILEAGE GRAPH" : "INSTANT MILEAGE GRAPH", systemImage: "fuelpump.fill")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(theme.mint)
                 Spacer()
-                Text(units.economyUnit)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                if hasAvg {
+                    Button(showAverageCurve ? "Avg" : "Live") {
+                        showAverageCurve.toggle()
+                    }
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(theme.mint.opacity(theme.isDark ? 0.22 : 0.14), in: Capsule())
+                    .foregroundStyle(theme.mint)
+                } else {
+                    Text(units.economyUnit)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             if economySamples.count < 2 {
@@ -462,6 +494,15 @@ private struct TripDetailSheet: View {
                     )
                     .foregroundStyle(theme.mint)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+
+                    if let g = pt.2 {
+                        PointMark(
+                            x: .value("Time", pt.0),
+                            y: .value(units.economyUnit, pt.1)
+                        )
+                        .symbolSize(20)
+                        .foregroundStyle(savedGearColor(g))
+                    }
                 }
                 .frame(height: 165)
             }

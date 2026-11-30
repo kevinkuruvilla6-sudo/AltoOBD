@@ -13,12 +13,13 @@ struct VehicleAlert: Identifiable, Equatable {
     let systemImage: String
 }
 
-/// A single historical economy sample for the live mileage trend chart.
+/// A single historical economy sample for the mileage trend chart.
 struct EconomyDataPoint: Identifiable {
     let id = UUID()
     let timestamp: Date
     let speedKmh: Double
     let kmPerLiter: Double
+    let runningAvgKmPerLiter: Double?
     let gear: Int?
 }
 

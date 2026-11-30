@@ -9,6 +9,7 @@ struct TripSample: Identifiable, Codable, Equatable {
     let speedKmh: Double
     let rpm: Double
     let kmPerLiter: Double?
+    let runningAvgKmPerLiter: Double?
     let coolantCelsius: Double?
     let co2GramsPerKm: Double?
     let gear: Int?
@@ -19,6 +20,7 @@ struct TripSample: Identifiable, Codable, Equatable {
         speedKmh: Double,
         rpm: Double,
         kmPerLiter: Double?,
+        runningAvgKmPerLiter: Double? = nil,
         coolantCelsius: Double?,
         co2GramsPerKm: Double?,
         gear: Int? = nil
@@ -28,6 +30,7 @@ struct TripSample: Identifiable, Codable, Equatable {
         self.speedKmh = speedKmh
         self.rpm = rpm
         self.kmPerLiter = kmPerLiter
+        self.runningAvgKmPerLiter = runningAvgKmPerLiter
         self.coolantCelsius = coolantCelsius
         self.co2GramsPerKm = co2GramsPerKm
         self.gear = gear
@@ -40,6 +43,7 @@ struct TripSample: Identifiable, Codable, Equatable {
         speedKmh = try c.decode(Double.self, forKey: .speedKmh)
         rpm = try c.decode(Double.self, forKey: .rpm)
         kmPerLiter = try c.decodeIfPresent(Double.self, forKey: .kmPerLiter)
+        runningAvgKmPerLiter = try c.decodeIfPresent(Double.self, forKey: .runningAvgKmPerLiter)
         coolantCelsius = try c.decodeIfPresent(Double.self, forKey: .coolantCelsius)
         co2GramsPerKm = try c.decodeIfPresent(Double.self, forKey: .co2GramsPerKm)
         gear = try c.decodeIfPresent(Int.self, forKey: .gear)
@@ -254,10 +258,18 @@ final class TripStore: ObservableObject {
             currentTrip.maxCoolantCelsius = max(currentTrip.maxCoolantCelsius ?? coolant, coolant)
         }
 
-        // Update live economy trend chart (works in foreground and when locked in background)
-        if let kpl = snapshot.smoothedKmPerLiter, snapshot.speedKmh >= 5.0 {
+        let runningAvg = currentTrip.averageKmPerLiter
+
+        // Update mileage trend chart (works in foreground and when locked in background)
+        if let kpl = snapshot.smoothedKmPerLiter ?? runningAvg, snapshot.speedKmh >= 5.0 || runningAvg != nil {
             recentEconomyPoints.append(
-                EconomyDataPoint(timestamp: now, speedKmh: snapshot.speedKmh, kmPerLiter: kpl, gear: snapshot.estimatedGear)
+                EconomyDataPoint(
+                    timestamp: now,
+                    speedKmh: snapshot.speedKmh,
+                    kmPerLiter: kpl,
+                    runningAvgKmPerLiter: runningAvg,
+                    gear: snapshot.estimatedGear
+                )
             )
             if recentEconomyPoints.count > 120 {
                 recentEconomyPoints.removeFirst(recentEconomyPoints.count - 120)
@@ -273,6 +285,7 @@ final class TripStore: ObservableObject {
                 speedKmh: snapshot.speedKmh,
                 rpm: snapshot.rpm,
                 kmPerLiter: snapshot.speedKmh >= 5.0 ? snapshot.smoothedKmPerLiter : nil,
+                runningAvgKmPerLiter: runningAvg,
                 coolantCelsius: snapshot.coolantTempCelsius,
                 co2GramsPerKm: snapshot.co2GramsPerKm,
                 gear: snapshot.estimatedGear
@@ -359,8 +372,14 @@ final class TripStore: ObservableObject {
         }
         currentTrip = decoded
         recentEconomyPoints = Array(decoded.samples.compactMap { s -> EconomyDataPoint? in
-            guard let kpl = s.kmPerLiter else { return nil }
-            return EconomyDataPoint(timestamp: s.timestamp, speedKmh: s.speedKmh, kmPerLiter: kpl, gear: s.gear)
+            guard let kpl = s.kmPerLiter ?? s.runningAvgKmPerLiter else { return nil }
+            return EconomyDataPoint(
+                timestamp: s.timestamp,
+                speedKmh: s.speedKmh,
+                kmPerLiter: kpl,
+                runningAvgKmPerLiter: s.runningAvgKmPerLiter,
+                gear: s.gear
+            )
         }.suffix(120))
     }
 
