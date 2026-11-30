@@ -51,20 +51,6 @@ struct ConnectionView: View {
                         }
                     }
 
-                    Picker("ECU Protocol", selection: Binding(
-                        get: { coordinator.bleManager.preferredProtocol },
-                        set: { coordinator.bleManager.preferredProtocol = $0 }
-                    )) {
-                        ForEach(ELMProtocolOption.allCases) { option in
-                            Text(option.label).tag(option)
-                        }
-                    }
-
-                    Toggle("Show Unnamed BLE Devices", isOn: Binding(
-                        get: { coordinator.bleManager.showAllBLEDevices },
-                        set: { coordinator.bleManager.showAllBLEDevices = $0 }
-                    ))
-
                     ForEach(coordinator.bleManager.discoveredDevices) { device in
                         Button {
                             coordinator.setDemoMode(false)
@@ -98,24 +84,8 @@ struct ConnectionView: View {
                             }
                         }
                     }
-
-                    if !coordinator.bleManager.commandLog.isEmpty {
-                        DisclosureGroup("ELM327 Connection Log") {
-                            VStack(alignment: .leading, spacing: 3) {
-                                ForEach(Array(coordinator.bleManager.commandLog.suffix(12).enumerated()), id: \.offset) { _, line in
-                                    Text(line)
-                                        .font(.system(.caption2, design: .monospaced))
-                                        .foregroundStyle(line.hasPrefix("!") ? Color.red : (line.hasPrefix(">") ? theme.cyan : Color.secondary))
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                            }
-                            .padding(.vertical, 4)
-                        }
-                    }
                 } header: {
-                    Text("Bluetooth LE ELM327 Adapter")
-                } footer: {
-                    Text("Do NOT pair in iPhone Settings — connect directly here via Scan BLE. Supports ELM327 BLE 4.0/5.0 dongles (FFF0/FFE0/18F0/Nordic/ISSC). Note: Older Bluetooth Classic 2.0/3.0 blue ELM327 dongles are blocked by iOS hardware restrictions.")
+                    Text("Bluetooth OBD-II")
                 }
 
                 // Live Simulator Toggle
@@ -181,7 +151,7 @@ struct ConnectionView: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text("Volumetric Efficiency (MPG Calibration)")
+                            Text("MPG Calibration")
                             Spacer()
                             Text("\(Int((coordinator.profile.volumetricEfficiency * 100).rounded()))%")
                                 .monospacedDigit()
@@ -223,9 +193,9 @@ struct ConnectionView: View {
                         }
                     }
                 } header: {
-                    Text("Alto 800 Cruz Calibration")
+                    Text("Vehicle & Calibration")
                 } footer: {
-                    Text("Because the 796cc Suzuki Alto 800 uses a MAP sensor instead of a MAF sensor, adjust Volumetric Efficiency (default 82%) slightly up or down after a full-tank fill-up to match pump-measured MPG within 1–2%.")
+                    Text("Fine-tune MPG Calibration if app fuel burn differs from the petrol pump.")
                 }
 
                 // Cockpit Preferences & Theme
