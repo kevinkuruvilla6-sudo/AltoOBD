@@ -480,10 +480,24 @@ enum ELM327Parser {
             }
         }
 
-        // Accept match within ±22% tolerance (allows tyre wear / slight speed sensor lag while rejecting clutch-in coasting)
-        if bestRelativeError <= 0.22 {
+        // Accept match within ±18% tolerance (tighter boundary between 4th & 5th while handling tyre wear)
+        if bestRelativeError <= 0.18 {
             return bestGear
         }
         return nil
+    }
+
+    /// Computes the internal `RPM / km/h` gear ratio from a user-entered steady RPM and displayed speed (mph or km/h).
+    static func calculateGearRatio(rpm: Double, displayedSpeed: Double, unitSystem: UnitSystem) -> Double? {
+        guard rpm >= 600, displayedSpeed >= 2.0 else { return nil }
+        let speedKmh: Double
+        switch unitSystem {
+        case .ukImperial, .usImperial:
+            speedKmh = displayedSpeed / 0.621371
+        case .metricKmPerL, .metricLPer100:
+            speedKmh = displayedSpeed
+        }
+        guard speedKmh > 1.0 else { return nil }
+        return rpm / speedKmh
     }
 }

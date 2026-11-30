@@ -34,6 +34,8 @@ final class OBDCoordinator: ObservableObject {
     private var smoothedKmPerLiter: Double?
     private var demoElapsedSeconds: Double = 0
     private var demoInjectedFault: Bool = false
+    private var lastRawGear: Int? = nil
+    private var stableGear: Int? = nil
 
     init() {
         if let data = UserDefaults.standard.data(forKey: profileKey),
@@ -253,7 +255,7 @@ final class OBDCoordinator: ObservableObject {
         snap.smokeRiskScore = emissions.smokeRiskScore
         snap.exhaustCleanliness = emissions.cleanliness
         snap.exhaustFactor = emissions.primaryFactor
-        snap.estimatedGear = ELM327Parser.estimateGear(rpm: rpm, speedKmh: targetSpeedKmh, profile: profile)
+        snap.estimatedGear = smoothedGear(rpm: rpm, speedKmh: targetSpeedKmh)
 
         telemetry = snap
         tripStore.recordTelemetry(snap, profile: profile)
@@ -464,13 +466,51 @@ final class OBDCoordinator: ObservableObject {
         telemetry.smokeRiskScore = emissions.smokeRiskScore
         telemetry.exhaustCleanliness = emissions.cleanliness
         telemetry.exhaustFactor = emissions.primaryFactor
-        telemetry.estimatedGear = ELM327Parser.estimateGear(
-            rpm: telemetry.rpm,
-            speedKmh: telemetry.speedKmh,
-            profile: profile
-        )
+        telemetry.estimatedGear = smoothedGear(rpm: telemetry.rpm, speedKmh: telemetry.speedKmh)
 
         tripStore.recordTelemetry(telemetry, profile: profile)
+    }
+
+    /// Requires 2 consecutive matching gear readings before switching, eliminating single-frame OBD RPM/Speed lag flickers.
+    private func smoothedGear(rpm: Double, speedKmh: Double) -> Int? {
+        if speedKmh < 4.0 || rpm < 950.0 {
+            lastRawGear = nil
+            stableGear = nil
+            return nil
+        }
+        let raw = ELM327Parser.estimateGear(rpm: rpm, speedKmh: speedKmh, profile: profile)
+        if raw == lastRawGear {
+            stableGear = raw
+        }
+        lastRawGear = raw
+        return stableGear
+    }
+
+    /// Updates a specific gear's ratio (1...5) from a steady RPM and displayed speed (mph or km/h).
+    func setGearRatio(gear: Int, rpm: Double, displayedSpeed: Double) -> Bool {
+        let index = gear - 1
+        guard index >= 0, index < profile.gearRatiosRPMPerKmh.count,
+              let ratio = ELM327Parser.calculateGearRatio(
+                rpm: rpm,
+                displayedSpeed: displayedSpeed,
+                unitSystem: profile.unitSystem
+              ) else {
+            return false
+        }
+        profile.gearRatiosRPMPerKmh[index] = (ratio * 10.0).rounded() / 10.0
+        return true
+    }
+
+    /// Captures the live RPM / Speed ratio right now for the chosen gear (1...5).
+    func captureLiveGearRatio(gear: Int) -> Bool {
+        let index = gear - 1
+        guard index >= 0, index < profile.gearRatiosRPMPerKmh.count,
+              telemetry.speedKmh >= 5.0, telemetry.rpm >= 950.0 else {
+            return false
+        }
+        let ratio = telemetry.rpm / telemetry.speedKmh
+        profile.gearRatiosRPMPerKmh[index] = (ratio * 10.0).rounded() / 10.0
+        return true
     }
 
     private func updateSmoothedEconomy(with instant: Double?) {
