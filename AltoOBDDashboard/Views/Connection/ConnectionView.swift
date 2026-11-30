@@ -206,14 +206,7 @@ struct ConnectionView: View {
                         }
                     }
 
-                    Toggle(isOn: $coordinator.profile.keepScreenAwake) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Keep Screen Awake While Driving")
-                            Text("Prevents iPhone from auto-locking while mounted on your dash. Even if turned off or locked manually, BLE mileage tracking keeps running in the background.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    Toggle("Keep Screen Awake While Driving", isOn: $coordinator.profile.keepScreenAwake)
 
                     Stepper(value: $coordinator.profile.coolantWarningCelsius, in: 92...112, step: 1) {
                         HStack {
